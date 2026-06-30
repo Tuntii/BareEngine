@@ -1,0 +1,47 @@
+---
+pid: 20808
+cwd: "C:\Users\tunay\Documents\GitHub\BareEngine"
+command: "cd \"C:\\Users\\tunay\\Documents\\GitHub\\BareEngine\"; cmake -B build -G \"Visual Studio 17 2022\" -A x64 2>&1 | Out-File \"C:\\Users\\tunay\\AppData\\Local\\Temp\\grok-goal-8c39e0eacfa5\\implementer\\cmake-config.log\"; cmake --build build --config Debug 2>&1 | Out-File \"C:\\Users\\tunay\\AppData\\Local\\Temp\\grok-goal-8c39e0eacfa5\\implementer\\build.log\"; Get-Content \"C:\\Users\\tunay\\AppData\\Local\\Temp\\grok-goal-8c39e0eacfa5\\implementer\\build.log\" -Tail 40"
+started_at: 2026-06-30T20:29:19.124Z
+running_for_ms: 434997   
+---
+  
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(332,21): error C2275: 'bare::render::`anonymous-namespace'::Vertex': tür yerine bir ifade bekleniyordu [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(332,29): error C3861: 'vertices': tanımlayıcı bulunamadı [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(334,25): error C2065: 'vertices': bildirimi yapılmamış tanımlayıcı [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(335,25): error C2065: 'vertices': bildirimi yapılmamış tanımlayıcı [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(338,35): error C2065: 'vertices': bildirimi yapılmamış tanımlayıcı [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(349,29): error C2065: 'vertices': bildirimi yapılmamış tanımlayıcı [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(349,46): error C2065: 'vertices': bildirimi yapılmamış tanımlayıcı [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(349,14): error C2660: 'memcpy': işlev 1 bağımsız değişken almıyor [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+      C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\include\vcruntime_string.h(43,15):
+      'memcpy' bildirimine bakın
+      C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(349,14):
+      '(void *)' bağımsız değişken listesi eşlenmeye çalışılırken
+  
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(358,59): error C2065: 'meshes_': bildirimi yapılmamış tanımlayıcı [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(358,26): error C2737: 'handle': const nesnesinin başlatılması gerekiyor [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(359,9): error C2065: 'meshes_': bildirimi yapılmamış tanımlayıcı [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(365,38): error C2065: 'meshes_': bildirimi yapılmamış tanımlayıcı [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(369,35): error C2065: 'meshes_': bildirimi yapılmamış tanımlayıcı [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(369,33): error C2530: 'gpu_mesh': başvuruların başlatılması gerekir [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(705,14): error C2039: 'vector': bir 'std' üyesi değil [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+      C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\include\cmath(1163,1):
+      'std' bildirimine bakın
+  
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(705,21): error C2275: 'bare::render::MeshUploadVertex': tür yerine bir ifade bekleniyordu [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(705,39): error C2065: 'vertices': bildirimi yapılmamış tanımlayıcı [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(706,9): error C2065: 'vertices': bildirimi yapılmamış tanımlayıcı [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(707,32): error C2065: 'vertices': bildirimi yapılmamış tanımlayıcı [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(708,25): error C2065: 'vertices': bildirimi yapılmamış tanımlayıcı [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(709,25): error C2065: 'vertices': bildirimi yapılmamış tanımlayıcı [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(711,25): error C2065: 'vertices': bildirimi yapılmamış tanımlayıcı [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\engine\render\src\dx12_device.cpp(712,51): error C2065: 'vertices': bildirimi yapılmamış tanımlayıcı [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\BareRender.vcxproj]
+  imgui_impl_dx12.cpp
+  imgui_impl_win32.cpp
+  imgui.cpp
+  imgui_draw.cpp
+  imgui_tables.cpp
+  imgui_widgets.cpp
+  Kod Üretiliyor...
+  imgui.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\imgui.lib

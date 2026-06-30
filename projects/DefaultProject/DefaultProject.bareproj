@@ -1,0 +1,8 @@
+{
+  "assets_root": "assets",
+  "data_root": "data",
+  "default_scene": "scenes/main.scene.json",
+  "name": "DefaultProject",
+  "scripts_root": "scripts",
+  "version": 1
+}

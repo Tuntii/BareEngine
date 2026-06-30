@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "bare/core/types.hpp"
@@ -8,25 +9,72 @@
 namespace bare::ecs {
 
 using EntityId = uint32_t;
+static constexpr EntityId kInvalidEntity = UINT32_MAX;
+static constexpr EntityId kInvalidParent = UINT32_MAX;
 
 struct Transform {
     bare::core::Vec3 position;
+    bare::core::Vec3 rotation_euler{};
     bare::core::Vec3 scale{1, 1, 1};
+};
+
+struct MeshRenderer {
+    uint32_t mesh_handle = 0;
+    std::string asset_path;
+};
+
+struct ScriptComponent {
+    std::string type_name;
 };
 
 class World {
 public:
-    EntityId create_entity();
+    EntityId create_entity(const std::string& name = "Entity");
+    void destroy_entity(EntityId id);
+    bool is_alive(EntityId id) const;
+
+    void set_name(EntityId id, const std::string& name);
+    const std::string& get_name(EntityId id) const;
+
+    void set_parent(EntityId child, EntityId parent);
+    EntityId get_parent(EntityId id) const;
+    const std::vector<EntityId>& get_children(EntityId id) const;
+    std::vector<EntityId> get_root_entities() const;
+
     void add_transform(EntityId id, const Transform& t);
     Transform* get_transform(EntityId id);
     const Transform* get_transform(EntityId id) const;
+
+    void add_mesh_renderer(EntityId id, const MeshRenderer& mesh);
+    MeshRenderer* get_mesh_renderer(EntityId id);
+    const MeshRenderer* get_mesh_renderer(EntityId id) const;
+
+    void add_script(EntityId id, const ScriptComponent& script);
+    ScriptComponent* get_script(EntityId id);
+    const ScriptComponent* get_script(EntityId id) const;
+
     uint32_t entity_count() const;
+    uint32_t slot_count() const;
     void clear();
     void tick(float dt);
 
 private:
-    std::vector<Transform> transforms_;
-    std::vector<EntityId> entities_;
+    struct EntitySlot {
+        bool alive = false;
+        std::string name;
+        EntityId parent = kInvalidParent;
+        std::vector<EntityId> children;
+        Transform transform{};
+        bool has_transform = false;
+        MeshRenderer mesh_renderer{};
+        bool has_mesh = false;
+        ScriptComponent script{};
+        bool has_script = false;
+    };
+
+    void remove_from_parent(EntityId child);
+
+    std::vector<EntitySlot> slots_;
 };
 
 } // namespace bare::ecs

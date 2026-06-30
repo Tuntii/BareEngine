@@ -7,7 +7,8 @@ This folder documents **what we built and why**, subsystem by subsystem. Written
 | Path | Status | Milestone |
 |------|--------|-----------|
 | `core/simd-math.md` | Done | M0 |
-| `ecs/archetype-storage.md` | Pending | M0 |
+| `ecs/archetype-storage.md` | Done | M1 |
+| `rpg-data/gltf-import-pipeline.md` | Done | M1 |
 | `rendering/dx12-forward-pipeline.md` | Done | M0 |
 | `editor/imgui-docking.md` | Done | M0 |
 | `editor/edit-play-snapshot.md` | Done | M0 |

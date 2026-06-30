@@ -1,0 +1,27 @@
+---
+pid: 26464
+cwd: "C:\Users\tunay\Documents\GitHub\BareEngine"
+command: "cd \"C:\\Users\\tunay\\Documents\\GitHub\\BareEngine\"; cmake --build build --config Debug --target BareECSTests M1IntegrationTests BareEditor 2>&1 | Select-Object -Last 8; ctest --test-dir build -C Debug --output-on-failure 2>&1 | Out-File \"C:\\Users\\tunay\\AppData\\Local\\Temp\\grok-goal-8c39e0eacfa5\\implementer\\ctest.log\"; Get-Content \"C:\\Users\\tunay\\AppData\\Local\\Temp\\grok-goal-8c39e0eacfa5\\implementer\\ctest.log\" -Tail 12"
+started_at: 2026-06-30T20:34:43.459Z
+running_for_ms: 109999   
+---
+  BareScripting.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\scripting\Debug\BareScripting.lib
+  BareEditorPlayMode.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\BareEditorPlayMode.lib
+  BareRender.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\Debug\BareRender.lib
+  imgui.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\imgui.lib
+  EditorApp.cpp
+  main.cpp
+  Kod Üretiliyor...
+  BareEditor.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\BareEditor.exe
+    Start 5: BareScriptingTests
+5/8 Test #5: BareScriptingTests ...............   Passed    0.27 sec
+    Start 6: EditorSnapshotTests
+6/8 Test #6: EditorSnapshotTests ..............   Passed    0.05 sec
+    Start 7: EditorProjectTests
+7/8 Test #7: EditorProjectTests ...............   Passed    0.08 sec
+    Start 8: M1IntegrationTests
+8/8 Test #8: M1IntegrationTests ...............   Passed    0.20 sec
+
+100% tests passed, 0 tests failed out of 8
+
+Total Test time (real) =   3.19 sec

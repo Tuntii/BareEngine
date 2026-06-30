@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="HelloScript" />
+    <InternalsVisibleTo Include="MoveScript" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,44 @@
+---
+pid: 7296
+cwd: "C:\Users\tunay\Documents\GitHub\BareEngine"
+command: "Set-Location \"C:\\Users\\tunay\\Documents\\GitHub\\BareEngine\"; cmake --build build --config Debug"
+started_at: 2026-06-30T20:14:38.712Z
+running_for_ms: 94997    
+---
+.NET Framework için MSBuild sürüm 17.14.23+b0019275e
+
+  BareCore.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\core\Debug\BareCore.lib
+  BareCoreTests.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\core\Debug\BareCoreTests.exe
+  BareECS.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\ecs\Debug\BareECS.lib
+  ecs_test.cpp
+  scene_serializer_test.cpp
+  Kod Üretiliyor...
+  BareECSTests.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\ecs\Debug\BareECSTests.exe
+  Building managed script assemblies
+    Geri y├╝klenecek projeler belirleniyor...
+    Geri y├╝kleme i├ğin t├╝m projeler g├╝ncel.
+CSC : warning CS1668: 'LIB ortam de─şi┼şkeni' ├Â─şesinde belirtilen ge├ğersiz aram yolu 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\atlmfc\lib\x64' -- 'dizin yok' [C:\Users\tunay\Documents\GitHub\BareEngine\scripting\BareEngine.API\BareEngine.API.csproj] [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\scripting\BareScriptingManaged.vcxproj]
+CSC : warning CS1668: 'LIB ortam de─şi┼şkeni' ├Â─şesinde belirtilen ge├ğersiz aram yolu 'lib\um\x64' -- 'dizin yok' [C:\Users\tunay\Documents\GitHub\BareEngine\scripting\BareEngine.API\BareEngine.API.csproj] [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\scripting\BareScriptingManaged.vcxproj]
+    BareEngine.API -> C:\Users\tunay\Documents\GitHub\BareEngine\build\scripting\BareEngine.API.dll
+CSC : warning CS1668: 'LIB ortam de─şi┼şkeni' ├Â─şesinde belirtilen ge├ğersiz aram yolu 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\atlmfc\lib\x64' -- 'dizin yok' [C:\Users\tunay\Documents\GitHub\BareEngine\samples\hello_script\HelloScript.csproj] [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\scripting\BareScriptingManaged.vcxproj]
+CSC : warning CS1668: 'LIB ortam de─şi┼şkeni' ├Â─şesinde belirtilen ge├ğersiz aram yolu 'lib\um\x64' -- 'dizin yok' [C:\Users\tunay\Documents\GitHub\BareEngine\samples\hello_script\HelloScript.csproj] [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\scripting\BareScriptingManaged.vcxproj]
+    HelloScript -> C:\Users\tunay\Documents\GitHub\BareEngine\build\scripting\HelloScript.dll
+  
+  Olu┼şturma ba┼şar─▒l─▒ oldu.
+  
+CSC : warning CS1668: 'LIB ortam de─şi┼şkeni' ├Â─şesinde belirtilen ge├ğersiz aram yolu 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\atlmfc\lib\x64' -- 'dizin yok' [C:\Users\tunay\Documents\GitHub\BareEngine\scripting\BareEngine.API\BareEngine.API.csproj] [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\scripting\BareScriptingManaged.vcxproj]
+CSC : warning CS1668: 'LIB ortam de─şi┼şkeni' ├Â─şesinde belirtilen ge├ğersiz aram yolu 'lib\um\x64' -- 'dizin yok' [C:\Users\tunay\Documents\GitHub\BareEngine\scripting\BareEngine.API\BareEngine.API.csproj] [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\scripting\BareScriptingManaged.vcxproj]
+CSC : warning CS1668: 'LIB ortam de─şi┼şkeni' ├Â─şesinde belirtilen ge├ğersiz aram yolu 'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Tools\MSVC\14.44.35207\atlmfc\lib\x64' -- 'dizin yok' [C:\Users\tunay\Documents\GitHub\BareEngine\samples\hello_script\HelloScript.csproj] [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\scripting\BareScriptingManaged.vcxproj]
+CSC : warning CS1668: 'LIB ortam de─şi┼şkeni' ├Â─şesinde belirtilen ge├ğersiz aram yolu 'lib\um\x64' -- 'dizin yok' [C:\Users\tunay\Documents\GitHub\BareEngine\samples\hello_script\HelloScript.csproj] [C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\scripting\BareScriptingManaged.vcxproj]
+      4 Uyar─▒
+      0 Hata
+  
+  Ge├ğen S├╝re 00:00:04.97
+  BareEditorPlayMode.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\BareEditorPlayMode.lib
+  BareRender.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\Debug\BareRender.lib
+  BareScripting.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\scripting\Debug\BareScripting.lib
+  imgui.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\imgui.lib
+  BareEditor.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\BareEditor.exe
+  BareRenderTests.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\Debug\BareRenderTests.exe
+  BareScriptingTests.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\scripting\Debug\BareScriptingTests.exe
+  EditorSnapshotTests.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\EditorSnapshotTests.exe

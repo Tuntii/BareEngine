@@ -1,0 +1,7 @@
+---
+pid: 8248
+cwd: "C:\Users\tunay\Documents\GitHub\BareEngine"
+command: "Start-Sleep -Seconds 60"
+started_at: 2026-06-30T20:15:36.294Z
+running_for_ms: 39993    
+---

@@ -53,6 +53,9 @@ Test executables:
 | `BareRenderTests` | DX12 device init (GPU required) |
 | `BareScriptingTests` | CoreCLR host loads `HelloScript` |
 | `EditorSnapshotTests` | Play/Stop restores edit transforms |
+| `BareAssetTests` | glTF triangle fixture import |
+| `EditorProjectTests` | `.bareproj` + scene hierarchy round-trip |
+| `M1IntegrationTests` | M1 acceptance criteria 1–4 |
 
 ## Run script smoke test
 
@@ -97,6 +100,32 @@ BareEngine/
 └── third_party/     # doctest, imgui, nlohmann/json
 ```
 
+## Run M1 integration test
+
+```powershell
+.\build\editor\Debug\BareEditor.exe --test-m1
+```
+
+Expected stdout includes:
+
+```
+[PASS] criterion1_project_roundtrip
+[PASS] criterion2_hierarchy_transform
+[PASS] criterion3_gltf_mesh_entity
+[PASS] criterion4_play_stop_restore
+```
+
+## M1 acceptance (2026-06-30)
+
+| Criterion | Result | Evidence |
+|-----------|--------|----------|
+| `.bareproj` create/save/reopen with hierarchy + transforms | **PASS** | `EditorProjectTests`, `M1IntegrationTests` criterion1 |
+| Hierarchy CRUD + Inspector/gizmo transform edits | **PASS** | `BareECSTests` hierarchy test, `M1IntegrationTests` criterion2, editor UI |
+| glTF import + mesh binding + save/reload | **PASS** | `BareAssetTests`, `M1IntegrationTests` criterion3 |
+| Play-mode `MoveScript` moves entity; Stop restores snapshot | **PASS** | `M1IntegrationTests` criterion4 |
+
+**CTest summary:** 8/8 tests passed (Debug).
+
 ## Next milestone
 
-See [M1 — Core Editor](docs/specs/2026-06-30-bareengine-editor-design.md#m1--core-editor-46-weeks) in the TDD for `.bareproj`, Hierarchy/Inspector CRUD, glTF import, and play-mode movement scripts.
+See [M2 — World & Zone Tools](docs/specs/2026-06-30-bareengine-editor-design.md#m2--world--zone-tools-68-weeks) in the TDD.

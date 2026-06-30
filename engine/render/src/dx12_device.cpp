@@ -19,6 +19,7 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <vector>
 
 namespace bare::render {
 namespace {
@@ -175,6 +176,14 @@ void transition_resource(ID3D12GraphicsCommandList* command_list, ID3D12Resource
     command_list->ResourceBarrier(1, &barrier);
 }
 
+struct GpuMesh {
+    ComPtr<ID3D12Resource> vertex_buffer;
+    ComPtr<ID3D12Resource> index_buffer;
+    uint32_t vertex_stride = sizeof(Vertex);
+    uint32_t vertex_buffer_size = 0;
+    uint32_t index_count = 0;
+};
+
 class Dx12Device final : public IRenderDevice {
 public:
     ~Dx12Device() override {
@@ -212,7 +221,7 @@ public:
         if (!create_root_signature_and_pso()) {
             return false;
         }
-        if (!create_mesh_buffers()) {
+        if (!create_default_mesh()) {
             return false;
         }
         if (!create_constant_buffer()) {
@@ -307,27 +316,70 @@ public:
         command_list_->SetGraphicsRootConstantBufferView(
             0, constant_buffer_->GetGPUVirtualAddress() + frame_index_ * 256);
 
-        const D3D12_VERTEX_BUFFER_VIEW vb_view = {
-            vertex_buffer_->GetGPUVirtualAddress(),
-            static_cast<UINT>(sizeof(k_cube_vertices)),
-            sizeof(Vertex),
-        };
-        const D3D12_INDEX_BUFFER_VIEW ib_view = {
-            index_buffer_->GetGPUVirtualAddress(),
-            static_cast<UINT>(sizeof(k_cube_indices)),
-            DXGI_FORMAT_R16_UINT,
-        };
-
         command_list_->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        command_list_->IASetVertexBuffers(0, 1, &vb_view);
-        command_list_->IASetIndexBuffer(&ib_view);
+    }
+
+    MeshHandle register_mesh(const MeshUploadDesc& desc) override {
+        if (!device_ || desc.vertices == nullptr || desc.indices == nullptr ||
+            desc.vertex_count == 0 || desc.index_count == 0) {
+            return 0;
+        }
+
+        GpuMesh gpu_mesh{};
+        gpu_mesh.vertex_stride = sizeof(Vertex);
+        gpu_mesh.vertex_buffer_size = desc.vertex_count * sizeof(Vertex);
+        gpu_mesh.index_count = desc.index_count;
+
+        std::vector<Vertex> vertices(desc.vertex_count);
+        for (uint32_t i = 0; i < desc.vertex_count; ++i) {
+            std::memcpy(vertices[i].position, desc.vertices[i].position, sizeof(float) * 3);
+            std::memcpy(vertices[i].color, desc.vertices[i].color, sizeof(float) * 4);
+        }
+
+        if (!create_upload_buffer(vertices.size() * sizeof(Vertex), gpu_mesh.vertex_buffer)) {
+            return 0;
+        }
+        if (!create_upload_buffer(desc.index_count * sizeof(uint16_t), gpu_mesh.index_buffer)) {
+            return 0;
+        }
+
+        void* mapped = nullptr;
+        if (FAILED(gpu_mesh.vertex_buffer->Map(0, nullptr, &mapped))) {
+            return 0;
+        }
+        std::memcpy(mapped, vertices.data(), vertices.size() * sizeof(Vertex));
+        gpu_mesh.vertex_buffer->Unmap(0, nullptr);
+
+        if (FAILED(gpu_mesh.index_buffer->Map(0, nullptr, &mapped))) {
+            return 0;
+        }
+        std::memcpy(mapped, desc.indices, desc.index_count * sizeof(uint16_t));
+        gpu_mesh.index_buffer->Unmap(0, nullptr);
+
+        const MeshHandle handle = static_cast<MeshHandle>(meshes_.size());
+        meshes_.push_back(std::move(gpu_mesh));
+        return handle;
     }
 
     void draw_mesh(MeshHandle mesh, const core::Mat4& world, MaterialHandle mat) override {
         (void)mat;
-        if (!initialized_ || mesh != 0) {
+        if (!initialized_ || mesh >= meshes_.size()) {
             return;
         }
+
+        const GpuMesh& gpu_mesh = meshes_[mesh];
+        const D3D12_VERTEX_BUFFER_VIEW vb_view = {
+            gpu_mesh.vertex_buffer->GetGPUVirtualAddress(),
+            gpu_mesh.vertex_buffer_size,
+            gpu_mesh.vertex_stride,
+        };
+        const D3D12_INDEX_BUFFER_VIEW ib_view = {
+            gpu_mesh.index_buffer->GetGPUVirtualAddress(),
+            gpu_mesh.index_count * sizeof(uint16_t),
+            DXGI_FORMAT_R16_UINT,
+        };
+        command_list_->IASetVertexBuffers(0, 1, &vb_view);
+        command_list_->IASetIndexBuffer(&ib_view);
 
         core::Mat4 projection = projection_matrix_;
         if (has_scene_viewport_) {
@@ -351,7 +403,7 @@ public:
         std::memcpy(mapped, &constants, sizeof(constants));
         constant_buffer_->Unmap(frame_index_, nullptr);
 
-        command_list_->DrawIndexedInstanced(36, 1, 0, 0, 0);
+        command_list_->DrawIndexedInstanced(gpu_mesh.index_count, 1, 0, 0, 0);
     }
 
     void end_frame() override {
@@ -649,28 +701,19 @@ private:
             nullptr, IID_PPV_ARGS(&out_buffer)));
     }
 
-    bool create_mesh_buffers() {
-        if (!create_upload_buffer(sizeof(k_cube_vertices), vertex_buffer_)) {
-            return false;
+    bool create_default_mesh() {
+        MeshUploadDesc desc{};
+        std::vector<MeshUploadVertex> vertices;
+        vertices.resize(_countof(k_cube_vertices));
+        for (size_t i = 0; i < vertices.size(); ++i) {
+            std::memcpy(vertices[i].position, k_cube_vertices[i].position, sizeof(float) * 3);
+            std::memcpy(vertices[i].color, k_cube_vertices[i].color, sizeof(float) * 4);
         }
-        if (!create_upload_buffer(sizeof(k_cube_indices), index_buffer_)) {
-            return false;
-        }
-
-        void* mapped = nullptr;
-        if (FAILED(vertex_buffer_->Map(0, nullptr, &mapped))) {
-            return false;
-        }
-        std::memcpy(mapped, k_cube_vertices, sizeof(k_cube_vertices));
-        vertex_buffer_->Unmap(0, nullptr);
-
-        if (FAILED(index_buffer_->Map(0, nullptr, &mapped))) {
-            return false;
-        }
-        std::memcpy(mapped, k_cube_indices, sizeof(k_cube_indices));
-        index_buffer_->Unmap(0, nullptr);
-
-        return true;
+        desc.vertices = vertices.data();
+        desc.vertex_count = static_cast<uint32_t>(vertices.size());
+        desc.indices = k_cube_indices;
+        desc.index_count = static_cast<uint32_t>(_countof(k_cube_indices));
+        return register_mesh(desc) == 0;
     }
 
     bool create_constant_buffer() {
@@ -751,9 +794,8 @@ private:
     ComPtr<ID3D12GraphicsCommandList> command_list_;
     ComPtr<ID3D12RootSignature> root_signature_;
     ComPtr<ID3D12PipelineState> pipeline_state_;
-    ComPtr<ID3D12Resource> vertex_buffer_;
-    ComPtr<ID3D12Resource> index_buffer_;
     ComPtr<ID3D12Resource> constant_buffer_;
+    std::vector<GpuMesh> meshes_;
     ComPtr<ID3D12Fence> fence_;
     HANDLE fence_event_ = nullptr;
     UINT64 fence_values_[k_frame_count]{};

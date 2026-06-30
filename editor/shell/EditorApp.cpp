@@ -1,7 +1,12 @@
 #include "EditorApp.hpp"
 
 #include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
 
+#include "bare/asset/gltf_importer.hpp"
 #include "bare/core/types.hpp"
 #include "imgui.h"
 #include "imgui_impl_dx12.h"
@@ -14,8 +19,9 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
-#include <windows.h>
+#include <commdlg.h>
 #include <d3d12.h>
+#include <windows.h>
 #endif
 
 #include "imgui_internal.h"
@@ -144,10 +150,18 @@ bool EditorApp::init() {
         return false;
     }
 
-    const auto default_entity = world_.create_entity();
+    const auto default_entity = world_.create_entity("Cube");
     bare::ecs::Transform default_transform{};
     default_transform.position = {0.0f, 0.0f, 0.0f};
     world_.add_transform(default_entity, default_transform);
+    selected_entity_ = default_entity;
+
+    play_mode_host_.set_script_runtime(&script_runtime_);
+#ifndef BARE_SCRIPTING_OUTPUT_DIR
+#define BARE_SCRIPTING_OUTPUT_DIR "build/scripting"
+#endif
+    script_runtime_.initialize(BARE_SCRIPTING_OUTPUT_DIR);
+    create_default_project();
 
     imgui_initialized_ = true;
     running_ = true;
@@ -271,7 +285,16 @@ void EditorApp::build_imgui_ui() {
     ImGui::PopStyleVar(3);
 
     if (ImGui::BeginMenuBar()) {
-        if (ImGui::BeginMenu("BareEngine Editor")) {
+        if (ImGui::BeginMenu("File")) {
+            if (ImGui::MenuItem("New Project")) {
+                create_default_project();
+            }
+            if (ImGui::MenuItem("Save Project")) {
+                save_project();
+            }
+            if (ImGui::MenuItem("Import glTF...")) {
+                import_gltf_asset();
+            }
             if (ImGui::MenuItem("Exit")) {
                 running_ = false;
             }
@@ -300,16 +323,26 @@ void EditorApp::build_imgui_ui() {
     ImGui::End();
 
     ImGui::Begin("Hierarchy");
-    ImGui::TextUnformatted("Scene");
+    if (project_.is_open()) {
+        ImGui::Text("Project: %s", project_.data().name.c_str());
+    }
     ImGui::Separator();
-    ImGui::Text("Entities: %u", world_.entity_count());
-    for (uint32_t i = 0; i < world_.entity_count(); ++i) {
-        if (const bare::ecs::Transform* transform = world_.get_transform(i)) {
-            ImGui::BulletText("Entity %u  pos (%.2f, %.2f, %.2f)", i, transform->position.x,
-                              transform->position.y, transform->position.z);
-        } else {
-            ImGui::BulletText("Entity %u", i);
+    if (play_mode_host_.mode() == EditorMode::Edit) {
+        if (ImGui::Button("Create Entity")) {
+            const auto entity = world_.create_entity("Entity");
+            world_.add_transform(entity, {});
+            selected_entity_ = entity;
         }
+        ImGui::SameLine();
+        if (ImGui::Button("Delete Selected") &&
+            selected_entity_ != bare::ecs::kInvalidEntity && world_.is_alive(selected_entity_)) {
+            world_.destroy_entity(selected_entity_);
+            selected_entity_ = bare::ecs::kInvalidEntity;
+        }
+    }
+    ImGui::Text("Entities: %u", world_.entity_count());
+    for (bare::ecs::EntityId root : world_.get_root_entities()) {
+        draw_hierarchy_entity(root, 0);
     }
     ImGui::End();
 
@@ -330,6 +363,9 @@ void EditorApp::build_imgui_ui() {
         scene_viewport_.height = static_cast<uint32_t>(canvas_size.y);
 
         draw_viewport_grid(canvas_pos.x, canvas_pos.y, canvas_size.x, canvas_size.y);
+        if (play_mode_host_.mode() == EditorMode::Edit) {
+            draw_translate_gizmo();
+        }
     } else {
         scene_viewport_ = {};
     }
@@ -338,16 +374,65 @@ void EditorApp::build_imgui_ui() {
     ImGui::PopStyleVar();
 
     ImGui::Begin("Inspector");
-    if (world_.entity_count() > 0) {
-        if (bare::ecs::Transform* transform = world_.get_transform(0)) {
-            ImGui::TextUnformatted("Entity 0 Transform");
-            ImGui::DragFloat3("Position", &transform->position.x, 0.1f);
-            ImGui::DragFloat3("Scale", &transform->scale.x, 0.01f, 0.01f, 100.0f);
-        } else {
-            ImGui::TextUnformatted("No transform on Entity 0");
+    if (selected_entity_ != bare::ecs::kInvalidEntity && world_.is_alive(selected_entity_)) {
+        ImGui::Text("Entity: %s", world_.get_name(selected_entity_).c_str());
+        if (play_mode_host_.mode() == EditorMode::Edit) {
+            char name_buffer[128] = {};
+            const std::string& current_name = world_.get_name(selected_entity_);
+            std::snprintf(name_buffer, sizeof(name_buffer), "%s", current_name.c_str());
+            if (ImGui::InputText("Name", name_buffer, sizeof(name_buffer))) {
+                world_.set_name(selected_entity_, name_buffer);
+            }
+
+            bare::ecs::EntityId parent = world_.get_parent(selected_entity_);
+            int parent_display = parent == bare::ecs::kInvalidParent ? -1 : static_cast<int>(parent);
+            if (ImGui::InputInt("Parent ID", &parent_display)) {
+                if (parent_display < 0) {
+                    world_.set_parent(selected_entity_, bare::ecs::kInvalidParent);
+                } else if (world_.is_alive(static_cast<bare::ecs::EntityId>(parent_display))) {
+                    world_.set_parent(selected_entity_,
+                                      static_cast<bare::ecs::EntityId>(parent_display));
+                }
+            }
+        }
+
+        if (bare::ecs::Transform* transform = world_.get_transform(selected_entity_)) {
+            ImGui::Separator();
+            ImGui::TextUnformatted("Transform");
+            if (play_mode_host_.mode() == EditorMode::Edit) {
+                ImGui::DragFloat3("Position", &transform->position.x, 0.05f);
+                ImGui::DragFloat3("Rotation", &transform->rotation_euler.x, 0.5f);
+                ImGui::DragFloat3("Scale", &transform->scale.x, 0.01f, 0.01f, 100.0f);
+            } else {
+                ImGui::Text("Position: %.2f, %.2f, %.2f", transform->position.x,
+                            transform->position.y, transform->position.z);
+            }
+        }
+
+        if (const bare::ecs::MeshRenderer* mesh = world_.get_mesh_renderer(selected_entity_)) {
+            ImGui::Separator();
+            ImGui::Text("Mesh handle: %u", mesh->mesh_handle);
+            ImGui::Text("Asset: %s", mesh->asset_path.c_str());
+        }
+
+        if (const bare::ecs::ScriptComponent* script = world_.get_script(selected_entity_)) {
+            ImGui::Separator();
+            ImGui::Text("Script: %s", script->type_name.c_str());
         }
     } else {
         ImGui::TextUnformatted("No selection");
+    }
+
+    if (play_mode_host_.mode() == EditorMode::Edit) {
+        ImGui::Separator();
+        ImGui::TextUnformatted("Gizmo");
+        int gizmo_mode = static_cast<int>(gizmo_mode_);
+        ImGui::RadioButton("Translate", &gizmo_mode, static_cast<int>(GizmoMode::Translate));
+        ImGui::SameLine();
+        ImGui::RadioButton("Rotate", &gizmo_mode, static_cast<int>(GizmoMode::Rotate));
+        ImGui::SameLine();
+        ImGui::RadioButton("Scale", &gizmo_mode, static_cast<int>(GizmoMode::Scale));
+        gizmo_mode_ = static_cast<GizmoMode>(gizmo_mode);
     }
     ImGui::End();
 }
@@ -376,10 +461,7 @@ void EditorApp::render_frame() {
     render_device_->set_scene_viewport(scene_viewport_);
 
     render_device_->begin_frame();
-
-    core::Mat4 world{};
-    world.m[0] = world.m[5] = world.m[10] = world.m[15] = 1.0f;
-    render_device_->draw_mesh(0, world, 0);
+    render_scene_entities();
 
     auto* command_list =
         static_cast<ID3D12GraphicsCommandList*>(render_device_->get_command_list());
@@ -393,6 +475,236 @@ void EditorApp::render_frame() {
 
     render_device_->end_frame();
 #endif
+}
+
+void EditorApp::render_scene_entities() {
+    for (bare::ecs::EntityId i = 0; i < world_.slot_count(); ++i) {
+        if (!world_.is_alive(i)) {
+            continue;
+        }
+        const bare::ecs::Transform* transform = world_.get_transform(i);
+        if (transform == nullptr) {
+            continue;
+        }
+
+        render::MeshHandle mesh_handle = 0;
+        if (const bare::ecs::MeshRenderer* mesh = world_.get_mesh_renderer(i)) {
+            mesh_handle = mesh->mesh_handle;
+            ensure_entity_mesh_loaded(i);
+            if (const bare::ecs::MeshRenderer* refreshed = world_.get_mesh_renderer(i)) {
+                mesh_handle = refreshed->mesh_handle;
+            }
+        }
+
+        render_device_->draw_mesh(mesh_handle, build_world_matrix(*transform), 0);
+    }
+}
+
+bare::core::Mat4 EditorApp::build_world_matrix(const bare::ecs::Transform& transform) const {
+    bare::core::Mat4 matrix{};
+    matrix.m[0] = transform.scale.x;
+    matrix.m[5] = transform.scale.y;
+    matrix.m[10] = transform.scale.z;
+    matrix.m[12] = transform.position.x;
+    matrix.m[13] = transform.position.y;
+    matrix.m[14] = transform.position.z;
+    matrix.m[15] = 1.0f;
+    return matrix;
+}
+
+void EditorApp::create_default_project() {
+    const std::filesystem::path project_root =
+        std::filesystem::current_path() / "projects" / "DefaultProject";
+    if (!project_.create_new(project_root, "DefaultProject")) {
+        return;
+    }
+    project_.save_scene(world_);
+}
+
+void EditorApp::save_project() {
+    if (!project_.is_open()) {
+        return;
+    }
+    project_.save_scene(world_);
+    project_.save();
+}
+
+void EditorApp::import_gltf_asset() {
+#ifdef _WIN32
+    if (!project_.is_open() || render_device_ == nullptr) {
+        return;
+    }
+
+    char file_path[MAX_PATH] = {};
+    OPENFILENAMEA ofn{};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = static_cast<HWND>(window_.native_handle());
+    ofn.lpstrFilter = "glTF Files\0*.gltf;*.glb\0All Files\0*.*\0";
+    ofn.lpstrFile = file_path;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
+    ofn.lpstrTitle = "Import glTF Mesh";
+    if (!GetOpenFileNameA(&ofn)) {
+        return;
+    }
+
+    const std::filesystem::path source_path = file_path;
+    const std::filesystem::path dest_path =
+        project_.assets_path() / source_path.filename();
+    std::error_code ec;
+    std::filesystem::create_directories(project_.assets_path(), ec);
+    std::filesystem::copy_file(source_path, dest_path,
+                               std::filesystem::copy_options::overwrite_existing, ec);
+
+    bare::asset::GltfImporter importer;
+    std::string error;
+    const auto mesh_data = importer.import_file(dest_path, error);
+    if (!mesh_data.has_value()) {
+        return;
+    }
+
+    std::vector<render::MeshUploadVertex> upload_vertices(mesh_data->vertices.size());
+    for (size_t i = 0; i < mesh_data->vertices.size(); ++i) {
+        std::memcpy(upload_vertices[i].position, mesh_data->vertices[i].position,
+                    sizeof(float) * 3);
+        std::memcpy(upload_vertices[i].color, mesh_data->vertices[i].color, sizeof(float) * 4);
+    }
+
+    render::MeshUploadDesc upload{};
+    upload.vertices = upload_vertices.data();
+    upload.vertex_count = static_cast<uint32_t>(upload_vertices.size());
+    upload.indices = mesh_data->indices.data();
+    upload.index_count = static_cast<uint32_t>(mesh_data->indices.size());
+    const render::MeshHandle handle = render_device_->register_mesh(upload);
+    if (handle == 0) {
+        return;
+    }
+
+    const std::string relative_asset =
+        (std::filesystem::path("assets") / source_path.filename()).generic_string();
+    imported_mesh_handles_[relative_asset] = handle;
+
+    const auto entity = world_.create_entity(source_path.stem().string());
+    bare::ecs::Transform transform{};
+    world_.add_transform(entity, transform);
+    bare::ecs::MeshRenderer mesh_renderer{};
+    mesh_renderer.mesh_handle = handle;
+    mesh_renderer.asset_path = relative_asset;
+    world_.add_mesh_renderer(entity, mesh_renderer);
+    selected_entity_ = entity;
+    save_project();
+#endif
+}
+
+void EditorApp::ensure_entity_mesh_loaded(bare::ecs::EntityId entity) {
+    bare::ecs::MeshRenderer* mesh = world_.get_mesh_renderer(entity);
+    if (mesh == nullptr || mesh->mesh_handle != 0 || mesh->asset_path.empty()) {
+        return;
+    }
+
+    const auto found = imported_mesh_handles_.find(mesh->asset_path);
+    if (found != imported_mesh_handles_.end()) {
+        mesh->mesh_handle = found->second;
+        return;
+    }
+
+    const std::filesystem::path asset_path = project_.data().root / mesh->asset_path;
+    bare::asset::GltfImporter importer;
+    std::string error;
+    const auto mesh_data = importer.import_file(asset_path, error);
+    if (!mesh_data.has_value()) {
+        return;
+    }
+
+    std::vector<render::MeshUploadVertex> upload_vertices(mesh_data->vertices.size());
+    for (size_t i = 0; i < mesh_data->vertices.size(); ++i) {
+        std::memcpy(upload_vertices[i].position, mesh_data->vertices[i].position,
+                    sizeof(float) * 3);
+        std::memcpy(upload_vertices[i].color, mesh_data->vertices[i].color, sizeof(float) * 4);
+    }
+
+    render::MeshUploadDesc upload{};
+    upload.vertices = upload_vertices.data();
+    upload.vertex_count = static_cast<uint32_t>(upload_vertices.size());
+    upload.indices = mesh_data->indices.data();
+    upload.index_count = static_cast<uint32_t>(mesh_data->indices.size());
+    mesh->mesh_handle = render_device_->register_mesh(upload);
+    imported_mesh_handles_[mesh->asset_path] = mesh->mesh_handle;
+}
+
+void EditorApp::draw_hierarchy_entity(bare::ecs::EntityId entity, int depth) {
+    if (!world_.is_alive(entity)) {
+        return;
+    }
+
+    ImGui::Indent(static_cast<float>(depth));
+    const bool selected = selected_entity_ == entity;
+    const std::string label =
+        world_.get_name(entity) + "##" + std::to_string(entity);
+    if (ImGui::Selectable(label.c_str(), selected)) {
+        selected_entity_ = entity;
+    }
+
+    if (play_mode_host_.mode() == EditorMode::Edit && ImGui::BeginDragDropTarget()) {
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ENTITY_ID")) {
+            const auto dragged = *static_cast<const bare::ecs::EntityId*>(payload->Data);
+            if (dragged != entity) {
+                world_.set_parent(dragged, entity);
+            }
+        }
+        ImGui::EndDragDropTarget();
+    }
+
+    if (play_mode_host_.mode() == EditorMode::Edit && ImGui::BeginDragDropSource()) {
+        if (ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
+            ImGui::SetDragDropPayload("ENTITY_ID", &entity, sizeof(entity));
+            ImGui::Text("Reparent %s", world_.get_name(entity).c_str());
+            ImGui::EndDragDropSource();
+        }
+    }
+
+    for (bare::ecs::EntityId child : world_.get_children(entity)) {
+        draw_hierarchy_entity(child, depth + 1);
+    }
+    ImGui::Unindent(static_cast<float>(depth));
+}
+
+void EditorApp::draw_translate_gizmo() {
+    if (selected_entity_ == bare::ecs::kInvalidEntity || !world_.is_alive(selected_entity_)) {
+        return;
+    }
+    bare::ecs::Transform* transform = world_.get_transform(selected_entity_);
+    if (transform == nullptr) {
+        return;
+    }
+
+    ImDrawList* draw_list = ImGui::GetWindowDrawList();
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const ImVec2 size = ImGui::GetContentRegionAvail();
+    const ImVec2 center{origin.x + size.x * 0.5f, origin.y + size.y * 0.5f};
+
+    draw_list->AddLine(center, {center.x + 40.0f, center.y}, IM_COL32(255, 64, 64, 255), 2.0f);
+    draw_list->AddLine(center, {center.x, center.y - 40.0f}, IM_COL32(64, 255, 64, 255), 2.0f);
+    draw_list->AddLine(center, {center.x - 28.0f, center.y + 28.0f}, IM_COL32(64, 128, 255, 255),
+                       2.0f);
+
+    if (!ImGui::IsWindowHovered()) {
+        return;
+    }
+
+    if (gizmo_mode_ == GizmoMode::Translate && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
+        const ImVec2 delta = ImGui::GetIO().MouseDelta;
+        transform->position.x += delta.x * 0.01f;
+        transform->position.y -= delta.y * 0.01f;
+    } else if (gizmo_mode_ == GizmoMode::Rotate && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
+        transform->rotation_euler.y += ImGui::GetIO().MouseDelta.x * 0.5f;
+    } else if (gizmo_mode_ == GizmoMode::Scale && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
+        const float delta = ImGui::GetIO().MouseDelta.y * 0.01f;
+        auto clamp_min = [](float value) { return value < 0.01f ? 0.01f : value; };
+        transform->scale.x = clamp_min(transform->scale.x + delta);
+        transform->scale.y = clamp_min(transform->scale.y + delta);
+        transform->scale.z = clamp_min(transform->scale.z + delta);
+    }
 }
 
 } // namespace bare::editor

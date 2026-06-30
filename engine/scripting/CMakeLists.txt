@@ -1,5 +1,7 @@
 add_library(BareScripting STATIC
     CoreCLRHost.cpp
+    NativeWorldBridge.cpp
+    ScriptRuntime.cpp
 )
 
 target_include_directories(BareScripting PUBLIC
@@ -7,7 +9,7 @@ target_include_directories(BareScripting PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/abi
 )
 
-target_link_libraries(BareScripting PUBLIC BareCore)
+target_link_libraries(BareScripting PUBLIC BareCore BareECS)
 
 set(BARE_SCRIPTING_OUTPUT_DIR ${CMAKE_BINARY_DIR}/scripting)
 
@@ -44,6 +46,9 @@ endif()
 add_custom_target(BareScriptingManaged
     COMMAND ${CMAKE_COMMAND} -E make_directory "${BARE_SCRIPTING_OUTPUT_DIR}"
     COMMAND dotnet build "${CMAKE_SOURCE_DIR}/samples/hello_script/HelloScript.csproj"
+        --configuration $<IF:$<CONFIG:Debug>,Debug,Release>
+        --output "${BARE_SCRIPTING_OUTPUT_DIR}"
+    COMMAND dotnet build "${CMAKE_SOURCE_DIR}/samples/move_script/MoveScript.csproj"
         --configuration $<IF:$<CONFIG:Debug>,Debug,Release>
         --output "${BARE_SCRIPTING_OUTPUT_DIR}"
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}

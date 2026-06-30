@@ -8,6 +8,7 @@
 #include <string>
 
 #include "CoreCLRHost.hpp"
+#include "m1_checks.hpp"
 
 #ifdef _WIN32
 #include <fcntl.h>
@@ -91,10 +92,17 @@ int run_script_test() {
 
 } // namespace
 
+int run_m1_test() {
+    return run_m1_integration_checks();
+}
+
 int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--test-script") == 0) {
             return run_script_test();
+        }
+        if (std::strcmp(argv[i], "--test-m1") == 0) {
+            return run_m1_test();
         }
     }
 

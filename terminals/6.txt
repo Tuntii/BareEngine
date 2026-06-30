@@ -1,0 +1,22 @@
+---
+pid: 26372
+cwd: "C:\Users\tunay\Documents\GitHub\BareEngine"
+command: "cd \"C:\\Users\\tunay\\Documents\\GitHub\\BareEngine\"; cmake --build build --config Debug 2>&1 | Tee-Object -FilePath \"C:\\Users\\tunay\\AppData\\Local\\Temp\\grok-goal-8c39e0eacfa5\\implementer\\build3.log\" | Select-Object -Last 15"
+started_at: 2026-06-30T20:31:19.414Z
+running_for_ms: 315006   
+---
+      0 Uyar─▒
+      0 Hata
+  
+  Ge├ğen S├╝re 00:00:02.38
+  BareScripting.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\scripting\Debug\BareScripting.lib
+  BareEditorPlayMode.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\BareEditorPlayMode.lib
+  BareRender.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\Debug\BareRender.lib
+  imgui.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\imgui.lib
+  EditorApp.cpp
+  BareEditor.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\BareEditor.exe
+  BareRenderTests.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\Debug\BareRenderTests.exe
+  BareScriptingTests.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\scripting\Debug\BareScriptingTests.exe
+  EditorProjectTests.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\EditorProjectTests.exe
+  EditorSnapshotTests.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\EditorSnapshotTests.exe
+  M1IntegrationTests.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\M1IntegrationTests.exe

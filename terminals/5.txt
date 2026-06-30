@@ -1,0 +1,32 @@
+---
+pid: 26416
+cwd: "C:\Users\tunay\Documents\GitHub\BareEngine"
+command: "cd \"C:\\Users\\tunay\\Documents\\GitHub\\BareEngine\"; cmake --build build --config Debug 2>&1 | Tee-Object -FilePath \"C:\\Users\\tunay\\AppData\\Local\\Temp\\grok-goal-8c39e0eacfa5\\implementer\\build2.log\" | Select-Object -Last 25"
+started_at: 2026-06-30T20:30:22.060Z
+running_for_ms: 369990   
+---
+  BareEditorPlayMode.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\BareEditorPlayMode.lib
+  dx12_device.cpp
+  BareRender.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\Debug\BareRender.lib
+  imgui.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\imgui.lib
+  main.cpp
+  EditorApp.cpp
+  Kod Üretiliyor...
+C:\Users\tunay\Documents\GitHub\BareEngine\editor\shell\EditorApp.cpp(703,35): error C2589: '(': '::' sağ tarafında geçersiz belirteç var [C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\BareEditor.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\editor\shell\EditorApp.cpp(703,35): error C2059: sözdizimi hatası: ')' [C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\BareEditor.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\editor\shell\EditorApp.cpp(704,35): error C2589: '(': '::' sağ tarafında geçersiz belirteç var [C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\BareEditor.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\editor\shell\EditorApp.cpp(704,35): error C2059: sözdizimi hatası: ')' [C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\BareEditor.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\editor\shell\EditorApp.cpp(705,35): error C2589: '(': '::' sağ tarafında geçersiz belirteç var [C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\BareEditor.vcxproj]
+C:\Users\tunay\Documents\GitHub\BareEngine\editor\shell\EditorApp.cpp(705,35): error C2059: sözdizimi hatası: ')' [C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\BareEditor.vcxproj]
+  render_test.cpp
+  BareRenderTests.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\render\Debug\BareRenderTests.exe
+  scripting_test.cpp
+  BareScriptingTests.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\engine\scripting\Debug\BareScriptingTests.exe
+  Building Custom Rule C:/Users/tunay/Documents/GitHub/BareEngine/editor/CMakeLists.txt
+  project_test.cpp
+  EditorProjectTests.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\EditorProjectTests.exe
+  snapshot_test.cpp
+  EditorSnapshotTests.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\EditorSnapshotTests.exe
+  Building Custom Rule C:/Users/tunay/Documents/GitHub/BareEngine/editor/CMakeLists.txt
+  m1_integration_test.cpp
+  M1IntegrationTests.vcxproj -> C:\Users\tunay\Documents\GitHub\BareEngine\build\editor\Debug\M1IntegrationTests.exe
