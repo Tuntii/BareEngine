@@ -27,6 +27,7 @@ add_library(BareEditorPlayMode STATIC
     project/SceneEntityDraw.cpp
     project/ZoneDefinition.cpp
     project/SpawnTable.cpp
+    project/ZoneWorldSync.cpp
     tests/m1_checks.cpp
     tests/m2_checks.cpp
 )

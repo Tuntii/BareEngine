@@ -52,6 +52,7 @@ bool ZoneDefinitionIO::load(const std::filesystem::path& path, ZoneDefinition& o
         }
     }
     out_def.terrain_path = j.value("terrain", "");
+    out_def.scene_path = j.value("scene", "");
     if (j.contains("spawn_tables") && j["spawn_tables"].is_array()) {
         for (const auto& entry : j["spawn_tables"]) {
             out_def.spawn_tables.push_back(entry.get<std::string>());
@@ -84,6 +85,9 @@ bool ZoneDefinitionIO::save(const std::filesystem::path& path, const ZoneDefinit
         {"max", vec3_to_json(def.bounds.max)},
     };
     j["terrain"] = def.terrain_path;
+    if (!def.scene_path.empty()) {
+        j["scene"] = def.scene_path;
+    }
     j["spawn_tables"] = def.spawn_tables;
     j["portals"] = nlohmann::json::array();
     for (const auto& portal : def.portals) {

@@ -20,7 +20,7 @@ public:
     void set_script_runtime(bare::scripting::ScriptRuntime* runtime) { script_runtime_ = runtime; }
     void set_project(Project* project) { project_ = project; }
 
-    void start(bare::ecs::World& world);
+    bool start(bare::ecs::World& world);
     void stop(bare::ecs::World& world);
     void update(bare::ecs::World& world, float dt);
 

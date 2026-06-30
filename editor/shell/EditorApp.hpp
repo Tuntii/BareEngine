@@ -50,6 +50,8 @@ private:
     void import_terrain_heightmap();
     void apply_terrain_brush();
     void save_active_zone();
+    void sync_portals_from_zone();
+    void reload_zone_state(uint16_t zone_id);
     void draw_zone_boundary_overlay(float origin_x, float origin_y, float width, float height);
 
     core::Window window_{{.title = "BareEngine Editor", .width = 1280, .height = 720}};

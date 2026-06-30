@@ -21,6 +21,7 @@ struct ZoneDefinition {
     std::string name;
     bare::core::AABB bounds{};
     std::string terrain_path;
+    std::string scene_path;
     std::vector<std::string> spawn_tables;
     std::vector<ZonePortalDef> portals;
 };

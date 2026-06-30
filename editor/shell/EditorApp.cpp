@@ -7,6 +7,7 @@
 #include <fstream>
 
 #include "ZoneDefinition.hpp"
+#include "ZoneWorldSync.hpp"
 
 #include "GltfSceneImport.hpp"
 #include "SceneEntityDraw.hpp"
@@ -459,6 +460,26 @@ void EditorApp::build_imgui_ui() {
             ImGui::DragFloat3("Target Position", &portal->target_position.x, 0.1f);
             ImGui::DragFloat("Trigger Radius", &portal->trigger_radius, 0.05f, 0.1f, 50.0f);
         }
+
+        if (play_mode_host_.mode() == EditorMode::Edit) {
+            ImGui::Separator();
+            ImGui::TextUnformatted("Add Component");
+            if (world_.get_zone_id(selected_entity_) == nullptr &&
+                ImGui::Button("Add ZoneId")) {
+                bare::ecs::ZoneId zone{};
+                zone.zone_id = has_active_zone_ ? active_zone_.zone_id : 1;
+                world_.add_zone_id(selected_entity_, zone);
+            }
+            if (world_.get_spawn_point(selected_entity_) == nullptr &&
+                ImGui::Button("Add SpawnPoint")) {
+                world_.add_spawn_point(selected_entity_, {});
+            }
+            if (world_.get_portal(selected_entity_) == nullptr && ImGui::Button("Add Portal")) {
+                bare::ecs::Portal portal{};
+                portal.trigger_radius = 2.0f;
+                world_.add_portal(selected_entity_, portal);
+            }
+        }
     } else {
         ImGui::TextUnformatted("No selection");
     }
@@ -495,6 +516,9 @@ void EditorApp::build_imgui_ui() {
         ImGui::DragFloat3("Bounds Max", &active_zone_.bounds.max.x, 1.0f);
         if (ImGui::Button("Save Zone")) {
             save_active_zone();
+        }
+        if (ImGui::Button("Sync Portals from Zone JSON")) {
+            sync_portals_from_zone();
         }
     } else {
         ImGui::TextUnformatted("No active zone definition");
@@ -601,6 +625,7 @@ void EditorApp::create_default_project() {
         project_.data().root / project_.data().data_root / "zones" / "zone_1.json";
     ZoneDefinitionIO{}.save(zone_path, active_zone_, zone_error);
 
+    reload_zone_state(1);
     project_.save_scene(world_);
 }
 
@@ -622,9 +647,13 @@ void EditorApp::open_project() {
     world_.clear();
     selected_entity_ = bare::ecs::kInvalidEntity;
     imported_mesh_handles_.clear();
+    has_terrain_ = false;
+    has_active_zone_ = false;
     if (!project_.open(file_path) || !project_.load_scene(world_)) {
         project_ = Project{};
+        return;
     }
+    reload_zone_state(1);
 #endif
 }
 
@@ -840,28 +869,34 @@ void EditorApp::apply_terrain_brush() {
         return;
     }
 
-    uint32_t cx = terrain_.width() / 2;
-    uint32_t cz = terrain_.height() / 2;
+    float world_x = static_cast<float>(terrain_.width()) * terrain_.cell_size() * 0.5f;
+    float world_z = static_cast<float>(terrain_.height()) * terrain_.cell_size() * 0.5f;
     if (selected_entity_ != bare::ecs::kInvalidEntity) {
         if (const bare::ecs::Transform* transform = world_.get_transform(selected_entity_)) {
-            cx = static_cast<uint32_t>((std::max)(0.0f, transform->position.x));
-            cz = static_cast<uint32_t>((std::max)(0.0f, transform->position.z));
-            if (cx >= terrain_.width()) {
-                cx = terrain_.width() - 1;
-            }
-            if (cz >= terrain_.height()) {
-                cz = terrain_.height() - 1;
-            }
+            world_x = transform->position.x;
+            world_z = transform->position.z;
         }
     }
 
-    terrain_.brush_raise(cx, cz, static_cast<uint32_t>(brush_radius_),
-                         brush_strength_);
+    apply_terrain_brush_at(terrain_, world_x, world_z, static_cast<uint32_t>(brush_radius_),
+                           brush_strength_);
 
     if (project_.is_open() && has_active_zone_ && !active_zone_.terrain_path.empty()) {
         const std::filesystem::path terrain_path = project_.data().root / active_zone_.terrain_path;
         terrain_.save_raw(terrain_path);
     }
+}
+
+void EditorApp::sync_portals_from_zone() {
+    if (!has_active_zone_) {
+        return;
+    }
+    sync_zone_portals_to_world(world_, active_zone_);
+}
+
+void EditorApp::reload_zone_state(uint16_t zone_id) {
+    load_editor_zone_state(project_, zone_id, active_zone_, has_active_zone_, terrain_,
+                           has_terrain_, world_);
 }
 
 void EditorApp::save_active_zone() {
