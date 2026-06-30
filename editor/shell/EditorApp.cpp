@@ -6,6 +6,8 @@
 #include <filesystem>
 #include <fstream>
 
+#include "ZoneDefinition.hpp"
+
 #include "GltfSceneImport.hpp"
 #include "SceneEntityDraw.hpp"
 #include "bare/asset/gltf_importer.hpp"
@@ -159,6 +161,7 @@ bool EditorApp::init() {
     selected_entity_ = default_entity;
 
     play_mode_host_.set_script_runtime(&script_runtime_);
+    play_mode_host_.set_project(&project_);
 #ifndef BARE_SCRIPTING_OUTPUT_DIR
 #define BARE_SCRIPTING_OUTPUT_DIR "build/scripting"
 #endif
@@ -300,6 +303,9 @@ void EditorApp::build_imgui_ui() {
             if (ImGui::MenuItem("Import glTF...")) {
                 import_gltf_asset();
             }
+            if (ImGui::MenuItem("Import Terrain Heightmap...")) {
+                import_terrain_heightmap();
+            }
             if (ImGui::MenuItem("Exit")) {
                 running_ = false;
             }
@@ -368,6 +374,7 @@ void EditorApp::build_imgui_ui() {
         scene_viewport_.height = static_cast<uint32_t>(canvas_size.y);
 
         draw_viewport_grid(canvas_pos.x, canvas_pos.y, canvas_size.x, canvas_size.y);
+        draw_zone_boundary_overlay(canvas_pos.x, canvas_pos.y, canvas_size.x, canvas_size.y);
         if (play_mode_host_.mode() == EditorMode::Edit) {
             draw_translate_gizmo();
         }
@@ -424,6 +431,34 @@ void EditorApp::build_imgui_ui() {
             ImGui::Separator();
             ImGui::Text("Script: %s", script->type_name.c_str());
         }
+
+        if (bare::ecs::ZoneId* zone = world_.get_zone_id(selected_entity_)) {
+            ImGui::Separator();
+            int zone_value = zone->zone_id;
+            if (ImGui::InputInt("Zone ID", &zone_value)) {
+                zone->zone_id = static_cast<uint16_t>(zone_value < 0 ? 0 : zone_value);
+            }
+        }
+
+        if (bare::ecs::SpawnPoint* spawn = world_.get_spawn_point(selected_entity_)) {
+            ImGui::Separator();
+            int mob_id = static_cast<int>(spawn->mob_id);
+            if (ImGui::InputInt("Mob ID", &mob_id)) {
+                spawn->mob_id = mob_id < 0 ? 0U : static_cast<uint32_t>(mob_id);
+            }
+            ImGui::DragFloat("Respawn (s)", &spawn->respawn_seconds, 0.5f, 0.0f, 600.0f);
+        }
+
+        if (bare::ecs::Portal* portal = world_.get_portal(selected_entity_)) {
+            ImGui::Separator();
+            int target_zone = portal->target_zone;
+            if (ImGui::InputInt("Target Zone", &target_zone)) {
+                portal->target_zone =
+                    static_cast<uint16_t>(target_zone < 0 ? 0 : target_zone);
+            }
+            ImGui::DragFloat3("Target Position", &portal->target_position.x, 0.1f);
+            ImGui::DragFloat("Trigger Radius", &portal->trigger_radius, 0.05f, 0.1f, 50.0f);
+        }
     } else {
         ImGui::TextUnformatted("No selection");
     }
@@ -438,6 +473,31 @@ void EditorApp::build_imgui_ui() {
         ImGui::SameLine();
         ImGui::RadioButton("Scale", &gizmo_mode, static_cast<int>(GizmoMode::Scale));
         gizmo_mode_ = static_cast<GizmoMode>(gizmo_mode);
+    }
+    ImGui::End();
+
+    ImGui::Begin("Terrain Tools");
+    ImGui::Text("Terrain loaded: %s", has_terrain_ ? "yes" : "no");
+    if (has_terrain_) {
+        ImGui::Text("Size: %ux%u", terrain_.width(), terrain_.height());
+    }
+    ImGui::SliderInt("Brush Radius", &brush_radius_, 1, 16);
+    ImGui::DragFloat("Brush Strength", &brush_strength_, 0.1f, 0.1f, 10.0f);
+    if (ImGui::Button("Apply Brush")) {
+        apply_terrain_brush();
+    }
+    ImGui::End();
+
+    ImGui::Begin("Zone Tools");
+    if (has_active_zone_) {
+        ImGui::Text("Zone: %s (%u)", active_zone_.name.c_str(), active_zone_.zone_id);
+        ImGui::DragFloat3("Bounds Min", &active_zone_.bounds.min.x, 1.0f);
+        ImGui::DragFloat3("Bounds Max", &active_zone_.bounds.max.x, 1.0f);
+        if (ImGui::Button("Save Zone")) {
+            save_active_zone();
+        }
+    } else {
+        ImGui::TextUnformatted("No active zone definition");
     }
     ImGui::End();
 }
@@ -527,6 +587,20 @@ void EditorApp::create_default_project() {
     world_.clear();
     selected_entity_ = bare::ecs::kInvalidEntity;
     imported_mesh_handles_.clear();
+    has_terrain_ = false;
+
+    active_zone_ = {};
+    active_zone_.zone_id = 1;
+    active_zone_.name = "DefaultZone";
+    active_zone_.bounds.min = {-100.0f, 0.0f, -100.0f};
+    active_zone_.bounds.max = {100.0f, 50.0f, 100.0f};
+    has_active_zone_ = true;
+
+    std::string zone_error;
+    const std::filesystem::path zone_path =
+        project_.data().root / project_.data().data_root / "zones" / "zone_1.json";
+    ZoneDefinitionIO{}.save(zone_path, active_zone_, zone_error);
+
     project_.save_scene(world_);
 }
 
@@ -713,6 +787,109 @@ void EditorApp::draw_translate_gizmo() {
         transform->scale.y = clamp_min(transform->scale.y + delta);
         transform->scale.z = clamp_min(transform->scale.z + delta);
     }
+}
+
+void EditorApp::import_terrain_heightmap() {
+#ifdef _WIN32
+    if (!project_.is_open()) {
+        return;
+    }
+
+    char file_path[MAX_PATH] = {};
+    OPENFILENAMEA ofn{};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = static_cast<HWND>(window_.native_handle());
+    ofn.lpstrFilter = "Raw Heightmap\0*.raw\0All Files\0*.*\0";
+    ofn.lpstrFile = file_path;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
+    ofn.lpstrTitle = "Import Terrain Heightmap";
+    if (!GetOpenFileNameA(&ofn)) {
+        return;
+    }
+
+    const std::filesystem::path source_path = file_path;
+    std::error_code ec;
+    const std::filesystem::path dest_path =
+        project_.assets_path() / "terrain" / source_path.filename();
+    std::filesystem::create_directories(dest_path.parent_path(), ec);
+    std::filesystem::copy_file(source_path, dest_path,
+                               std::filesystem::copy_options::overwrite_existing, ec);
+
+    const auto file_size = std::filesystem::file_size(dest_path, ec);
+    const uint32_t cell_count = static_cast<uint32_t>(file_size / sizeof(float));
+    const uint32_t dim = static_cast<uint32_t>(std::sqrt(static_cast<double>(cell_count)));
+    if (dim == 0 || dim * dim != cell_count) {
+        return;
+    }
+
+    if (!terrain_.load_raw(dest_path, dim, dim, 1.0f)) {
+        return;
+    }
+    has_terrain_ = true;
+    if (has_active_zone_) {
+        active_zone_.terrain_path =
+            (std::filesystem::path("assets") / "terrain" / source_path.filename()).generic_string();
+        save_active_zone();
+    }
+#endif
+}
+
+void EditorApp::apply_terrain_brush() {
+    if (!has_terrain_) {
+        return;
+    }
+
+    uint32_t cx = terrain_.width() / 2;
+    uint32_t cz = terrain_.height() / 2;
+    if (selected_entity_ != bare::ecs::kInvalidEntity) {
+        if (const bare::ecs::Transform* transform = world_.get_transform(selected_entity_)) {
+            cx = static_cast<uint32_t>((std::max)(0.0f, transform->position.x));
+            cz = static_cast<uint32_t>((std::max)(0.0f, transform->position.z));
+            if (cx >= terrain_.width()) {
+                cx = terrain_.width() - 1;
+            }
+            if (cz >= terrain_.height()) {
+                cz = terrain_.height() - 1;
+            }
+        }
+    }
+
+    terrain_.brush_raise(cx, cz, static_cast<uint32_t>(brush_radius_),
+                         brush_strength_);
+
+    if (project_.is_open() && has_active_zone_ && !active_zone_.terrain_path.empty()) {
+        const std::filesystem::path terrain_path = project_.data().root / active_zone_.terrain_path;
+        terrain_.save_raw(terrain_path);
+    }
+}
+
+void EditorApp::save_active_zone() {
+    if (!project_.is_open() || !has_active_zone_) {
+        return;
+    }
+
+    std::string error;
+    const std::filesystem::path zone_path =
+        project_.data().root / project_.data().data_root / "zones" /
+        ("zone_" + std::to_string(active_zone_.zone_id) + ".json");
+    ZoneDefinitionIO{}.save(zone_path, active_zone_, error);
+}
+
+void EditorApp::draw_zone_boundary_overlay(float origin_x, float origin_y, float width,
+                                           float height) {
+    if (!has_active_zone_) {
+        return;
+    }
+
+    ImDrawList* draw_list = ImGui::GetWindowDrawList();
+    const float scale = 0.1f;
+    const float min_x = origin_x + width * 0.5f + active_zone_.bounds.min.x * scale;
+    const float max_x = origin_x + width * 0.5f + active_zone_.bounds.max.x * scale;
+    const float min_y = origin_y + height * 0.5f - active_zone_.bounds.min.z * scale;
+    const float max_y = origin_y + height * 0.5f - active_zone_.bounds.max.z * scale;
+    const ImU32 color = IM_COL32(80, 180, 255, 200);
+    draw_list->AddRect(ImVec2(min_x, min_y), ImVec2(max_x, max_y), color, 0.0f, 0, 2.0f);
 }
 
 } // namespace bare::editor

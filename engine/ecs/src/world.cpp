@@ -48,6 +48,9 @@ void World::destroy_entity(EntityId id) {
     slots_[id].has_transform = false;
     slots_[id].has_mesh = false;
     slots_[id].has_script = false;
+    slots_[id].has_zone = false;
+    slots_[id].has_spawn = false;
+    slots_[id].has_portal = false;
 }
 
 void World::set_name(EntityId id, const std::string& name) {
@@ -165,6 +168,63 @@ const ScriptComponent* World::get_script(EntityId id) const {
         return nullptr;
     }
     return &slots_[id].script;
+}
+
+void World::add_zone_id(EntityId id, const ZoneId& zone) {
+    if (!is_alive(id)) {
+        return;
+    }
+    slots_[id].zone_id = zone;
+    slots_[id].has_zone = true;
+}
+
+ZoneId* World::get_zone_id(EntityId id) {
+    return const_cast<ZoneId*>(static_cast<const World*>(this)->get_zone_id(id));
+}
+
+const ZoneId* World::get_zone_id(EntityId id) const {
+    if (!is_alive(id) || !slots_[id].has_zone) {
+        return nullptr;
+    }
+    return &slots_[id].zone_id;
+}
+
+void World::add_spawn_point(EntityId id, const SpawnPoint& spawn) {
+    if (!is_alive(id)) {
+        return;
+    }
+    slots_[id].spawn_point = spawn;
+    slots_[id].has_spawn = true;
+}
+
+SpawnPoint* World::get_spawn_point(EntityId id) {
+    return const_cast<SpawnPoint*>(static_cast<const World*>(this)->get_spawn_point(id));
+}
+
+const SpawnPoint* World::get_spawn_point(EntityId id) const {
+    if (!is_alive(id) || !slots_[id].has_spawn) {
+        return nullptr;
+    }
+    return &slots_[id].spawn_point;
+}
+
+void World::add_portal(EntityId id, const Portal& portal) {
+    if (!is_alive(id)) {
+        return;
+    }
+    slots_[id].portal = portal;
+    slots_[id].has_portal = true;
+}
+
+Portal* World::get_portal(EntityId id) {
+    return const_cast<Portal*>(static_cast<const World*>(this)->get_portal(id));
+}
+
+const Portal* World::get_portal(EntityId id) const {
+    if (!is_alive(id) || !slots_[id].has_portal) {
+        return nullptr;
+    }
+    return &slots_[id].portal;
 }
 
 EntityId World::find_entity_by_name(const std::string& name) const {

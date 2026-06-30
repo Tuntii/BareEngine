@@ -29,6 +29,21 @@ struct ScriptComponent {
     std::string type_name;
 };
 
+struct ZoneId {
+    uint16_t zone_id = 0;
+};
+
+struct SpawnPoint {
+    uint32_t mob_id = 0;
+    float respawn_seconds = 30.0f;
+};
+
+struct Portal {
+    uint16_t target_zone = 0;
+    bare::core::Vec3 target_position{};
+    float trigger_radius = 2.0f;
+};
+
 class World {
 public:
     EntityId create_entity(const std::string& name = "Entity");
@@ -55,6 +70,18 @@ public:
     ScriptComponent* get_script(EntityId id);
     const ScriptComponent* get_script(EntityId id) const;
 
+    void add_zone_id(EntityId id, const ZoneId& zone);
+    ZoneId* get_zone_id(EntityId id);
+    const ZoneId* get_zone_id(EntityId id) const;
+
+    void add_spawn_point(EntityId id, const SpawnPoint& spawn);
+    SpawnPoint* get_spawn_point(EntityId id);
+    const SpawnPoint* get_spawn_point(EntityId id) const;
+
+    void add_portal(EntityId id, const Portal& portal);
+    Portal* get_portal(EntityId id);
+    const Portal* get_portal(EntityId id) const;
+
     EntityId find_entity_by_name(const std::string& name) const;
 
     uint32_t entity_count() const;
@@ -74,6 +101,12 @@ private:
         bool has_mesh = false;
         ScriptComponent script{};
         bool has_script = false;
+        ZoneId zone_id{};
+        bool has_zone = false;
+        SpawnPoint spawn_point{};
+        bool has_spawn = false;
+        Portal portal{};
+        bool has_portal = false;
     };
 
     void remove_from_parent(EntityId child);

@@ -60,6 +60,25 @@ nlohmann::json SceneSerializer::to_json(const World& world) {
             };
         }
 
+        if (const ZoneId* zone = world.get_zone_id(i)) {
+            entity["components"]["ZoneId"] = {{"zone_id", zone->zone_id}};
+        }
+
+        if (const SpawnPoint* spawn = world.get_spawn_point(i)) {
+            entity["components"]["SpawnPoint"] = {
+                {"mob_id", spawn->mob_id},
+                {"respawn_seconds", spawn->respawn_seconds},
+            };
+        }
+
+        if (const Portal* portal = world.get_portal(i)) {
+            entity["components"]["Portal"] = {
+                {"target_zone", portal->target_zone},
+                {"target_position", vec3_to_json(portal->target_position)},
+                {"trigger_radius", portal->trigger_radius},
+            };
+        }
+
         j["entities"].push_back(entity);
     }
 
@@ -124,6 +143,31 @@ void SceneSerializer::from_json(const nlohmann::json& j, World& world) {
                 script.type_name = script_json["type_name"].get<std::string>();
             }
             world.add_script(new_id, script);
+        }
+
+        if (components.contains("ZoneId") && components["ZoneId"].is_object()) {
+            ZoneId zone{};
+            zone.zone_id = components["ZoneId"].value("zone_id", static_cast<uint16_t>(0));
+            world.add_zone_id(new_id, zone);
+        }
+
+        if (components.contains("SpawnPoint") && components["SpawnPoint"].is_object()) {
+            const auto& spawn_json = components["SpawnPoint"];
+            SpawnPoint spawn{};
+            spawn.mob_id = spawn_json.value("mob_id", 0U);
+            spawn.respawn_seconds = spawn_json.value("respawn_seconds", 30.0f);
+            world.add_spawn_point(new_id, spawn);
+        }
+
+        if (components.contains("Portal") && components["Portal"].is_object()) {
+            const auto& portal_json = components["Portal"];
+            Portal portal{};
+            portal.target_zone = portal_json.value("target_zone", static_cast<uint16_t>(0));
+            if (portal_json.contains("target_position")) {
+                portal.target_position = vec3_from_json(portal_json["target_position"]);
+            }
+            portal.trigger_radius = portal_json.value("trigger_radius", 2.0f);
+            world.add_portal(new_id, portal);
         }
     }
 

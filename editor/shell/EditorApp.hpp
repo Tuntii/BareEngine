@@ -12,6 +12,8 @@
 #include "PlayModeHost.hpp"
 #include "Project.hpp"
 #include "ScriptRuntime.hpp"
+#include "ZoneDefinition.hpp"
+#include "bare/physics/heightmap.hpp"
 
 namespace bare::editor {
 
@@ -45,6 +47,10 @@ private:
     void import_gltf_asset();
     void ensure_entity_mesh_loaded(bare::ecs::EntityId entity);
     void draw_hierarchy_entity(bare::ecs::EntityId entity, int depth);
+    void import_terrain_heightmap();
+    void apply_terrain_brush();
+    void save_active_zone();
+    void draw_zone_boundary_overlay(float origin_x, float origin_y, float width, float height);
 
     core::Window window_{{.title = "BareEngine Editor", .width = 1280, .height = 720}};
     std::unique_ptr<render::IRenderDevice> render_device_;
@@ -61,6 +67,12 @@ private:
     bare::ecs::EntityId selected_entity_ = bare::ecs::kInvalidEntity;
     GizmoMode gizmo_mode_ = GizmoMode::Translate;
     std::unordered_map<std::string, render::MeshHandle> imported_mesh_handles_;
+    bare::physics::HeightmapTerrain terrain_{};
+    bool has_terrain_ = false;
+    ZoneDefinition active_zone_{};
+    bool has_active_zone_ = false;
+    int brush_radius_ = 3;
+    float brush_strength_ = 1.0f;
 };
 
 } // namespace bare::editor
