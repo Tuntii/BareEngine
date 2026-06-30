@@ -17,3 +17,5 @@ endif()
 add_executable(BareCoreTests tests/math_test.cpp tests/window_test.cpp)
 target_link_libraries(BareCoreTests PRIVATE BareCore)
 target_include_directories(BareCoreTests PRIVATE ${CMAKE_SOURCE_DIR}/third_party)
+
+add_test(NAME BareCoreTests COMMAND BareCoreTests)
