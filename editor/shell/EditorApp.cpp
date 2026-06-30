@@ -144,6 +144,11 @@ bool EditorApp::init() {
         return false;
     }
 
+    const auto default_entity = world_.create_entity();
+    bare::ecs::Transform default_transform{};
+    default_transform.position = {0.0f, 0.0f, 0.0f};
+    world_.add_transform(default_entity, default_transform);
+
     imgui_initialized_ = true;
     running_ = true;
     return true;
@@ -173,6 +178,10 @@ void EditorApp::frame() {
     ImGui_ImplDX12_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
+
+    if (play_mode_host_.is_running()) {
+        play_mode_host_.update(world_, ImGui::GetIO().DeltaTime);
+    }
 
     build_imgui_ui();
 
@@ -269,6 +278,18 @@ void EditorApp::build_imgui_ui() {
             ImGui::EndMenu();
         }
 
+        if (play_mode_host_.mode() == EditorMode::Edit) {
+            if (ImGui::MenuItem("Play")) {
+                play_mode_host_.start(world_);
+            }
+        } else {
+            if (ImGui::MenuItem("Stop")) {
+                play_mode_host_.stop(world_);
+            }
+        }
+
+        ImGui::Separator();
+        ImGui::TextUnformatted(play_mode_host_.is_running() ? "Mode: Running" : "Mode: Edit");
         ImGui::Separator();
         ImGui::Text("FPS: %.1f", ImGui::GetIO().Framerate);
         ImGui::EndMenuBar();
@@ -281,7 +302,15 @@ void EditorApp::build_imgui_ui() {
     ImGui::Begin("Hierarchy");
     ImGui::TextUnformatted("Scene");
     ImGui::Separator();
-    ImGui::TextUnformatted("(empty)");
+    ImGui::Text("Entities: %u", world_.entity_count());
+    for (uint32_t i = 0; i < world_.entity_count(); ++i) {
+        if (const bare::ecs::Transform* transform = world_.get_transform(i)) {
+            ImGui::BulletText("Entity %u  pos (%.2f, %.2f, %.2f)", i, transform->position.x,
+                              transform->position.y, transform->position.z);
+        } else {
+            ImGui::BulletText("Entity %u", i);
+        }
+    }
     ImGui::End();
 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
@@ -309,7 +338,17 @@ void EditorApp::build_imgui_ui() {
     ImGui::PopStyleVar();
 
     ImGui::Begin("Inspector");
-    ImGui::TextUnformatted("No selection");
+    if (world_.entity_count() > 0) {
+        if (bare::ecs::Transform* transform = world_.get_transform(0)) {
+            ImGui::TextUnformatted("Entity 0 Transform");
+            ImGui::DragFloat3("Position", &transform->position.x, 0.1f);
+            ImGui::DragFloat3("Scale", &transform->scale.x, 0.01f, 0.01f, 100.0f);
+        } else {
+            ImGui::TextUnformatted("No transform on Entity 0");
+        }
+    } else {
+        ImGui::TextUnformatted("No selection");
+    }
     ImGui::End();
 }
 

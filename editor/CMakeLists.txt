@@ -18,24 +18,42 @@ if(WIN32)
     target_link_libraries(imgui PUBLIC d3d12 dxgi d3dcompiler)
 endif()
 
+add_library(BareEditorPlayMode STATIC
+    play_mode/Snapshot.cpp
+    play_mode/PlayModeHost.cpp
+)
+
+target_include_directories(BareEditorPlayMode PUBLIC play_mode)
+target_link_libraries(BareEditorPlayMode PUBLIC BareECS)
+
 add_executable(BareEditor
     shell/main.cpp
     shell/EditorApp.cpp
 )
 
-target_include_directories(BareEditor PRIVATE shell)
+target_include_directories(BareEditor PRIVATE shell play_mode)
 
 target_link_libraries(BareEditor PRIVATE
     BareCore
     BareRender
     BareECS
     BareScripting
+    BareEditorPlayMode
     imgui
 )
 
 target_include_directories(BareEditor PRIVATE
     ${CMAKE_SOURCE_DIR}/engine/scripting
 )
+
+add_executable(EditorSnapshotTests tests/snapshot_test.cpp)
+target_link_libraries(EditorSnapshotTests PRIVATE BareEditorPlayMode)
+target_include_directories(EditorSnapshotTests PRIVATE
+    play_mode
+    ${CMAKE_SOURCE_DIR}/third_party
+)
+
+add_test(NAME EditorSnapshotTests COMMAND EditorSnapshotTests)
 
 target_compile_definitions(BareEditor PRIVATE
     BARE_SCRIPTING_OUTPUT_DIR="${CMAKE_BINARY_DIR}/scripting"

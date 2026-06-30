@@ -4,7 +4,10 @@
 #include <memory>
 
 #include "bare/core/window.hpp"
+#include "bare/ecs/world.hpp"
 #include "bare/render/device.hpp"
+
+#include "PlayModeHost.hpp"
 
 namespace bare::editor {
 
@@ -36,6 +39,8 @@ private:
     uint32_t render_width_ = 0;
     uint32_t render_height_ = 0;
     render::SceneViewport scene_viewport_{};
+    bare::ecs::World world_{};
+    PlayModeHost play_mode_host_{};
 };
 
 } // namespace bare::editor

@@ -33,6 +33,11 @@ uint32_t World::entity_count() const {
     return static_cast<uint32_t>(entities_.size());
 }
 
+void World::clear() {
+    transforms_.clear();
+    entities_.clear();
+}
+
 void World::tick(float dt) {
     for (auto& transform : transforms_) {
         transform.position.x += dt;

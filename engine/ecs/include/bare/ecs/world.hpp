@@ -21,6 +21,7 @@ public:
     Transform* get_transform(EntityId id);
     const Transform* get_transform(EntityId id) const;
     uint32_t entity_count() const;
+    void clear();
     void tick(float dt);
 
 private:
