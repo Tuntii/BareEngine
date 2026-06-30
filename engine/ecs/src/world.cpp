@@ -19,6 +19,10 @@ void World::add_transform(EntityId id, const Transform& t) {
 }
 
 Transform* World::get_transform(EntityId id) {
+    return const_cast<Transform*>(static_cast<const World*>(this)->get_transform(id));
+}
+
+const Transform* World::get_transform(EntityId id) const {
     if (id >= transforms_.size()) {
         return nullptr;
     }

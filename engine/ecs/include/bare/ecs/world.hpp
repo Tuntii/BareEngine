@@ -19,6 +19,7 @@ public:
     EntityId create_entity();
     void add_transform(EntityId id, const Transform& t);
     Transform* get_transform(EntityId id);
+    const Transform* get_transform(EntityId id) const;
     uint32_t entity_count() const;
     void tick(float dt);
 
