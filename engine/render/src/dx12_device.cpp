@@ -26,6 +26,7 @@ namespace {
 using Microsoft::WRL::ComPtr;
 
 constexpr uint32_t k_frame_count = 2;
+constexpr uint32_t k_srv_heap_size = 64;
 constexpr float k_clear_color[4] = {0.1f, 0.1f, 0.1f, 1.0f};
 
 struct Vertex {
@@ -217,11 +218,34 @@ public:
         if (!create_constant_buffer()) {
             return false;
         }
+        if (!create_srv_descriptor_heap()) {
+            return false;
+        }
 
         update_view_projection();
         update_viewport_scissor();
         initialized_ = true;
         return true;
+    }
+
+    Dx12BackendHandles get_dx12_handles() const override {
+        Dx12BackendHandles handles{};
+        handles.device = static_cast<void*>(device_.Get());
+        handles.command_queue = static_cast<void*>(command_queue_.Get());
+        handles.command_list = static_cast<void*>(command_list_.Get());
+        handles.srv_descriptor_heap = static_cast<void*>(srv_heap_.Get());
+        handles.num_frames_in_flight = k_frame_count;
+        return handles;
+    }
+
+    void set_scene_viewport(const SceneViewport& viewport) override {
+        scene_viewport_ = viewport;
+        has_scene_viewport_ =
+            viewport.width > 0 && viewport.height > 0;
+    }
+
+    void* get_command_list() override {
+        return command_list_.Get();
     }
 
     void begin_frame() override {
@@ -257,8 +281,27 @@ public:
         command_list_->ClearRenderTargetView(rtv, k_clear_color, 0, nullptr);
         command_list_->ClearDepthStencilView(dsv, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
 
-        command_list_->RSSetViewports(1, &viewport_);
-        command_list_->RSSetScissorRects(1, &scissor_);
+        if (has_scene_viewport_) {
+            scene_viewport_state_.TopLeftX = static_cast<LONG>(scene_viewport_.x);
+            scene_viewport_state_.TopLeftY = static_cast<LONG>(scene_viewport_.y);
+            scene_viewport_state_.Width = static_cast<float>(scene_viewport_.width);
+            scene_viewport_state_.Height = static_cast<float>(scene_viewport_.height);
+            scene_viewport_state_.MinDepth = 0.0f;
+            scene_viewport_state_.MaxDepth = 1.0f;
+
+            scene_scissor_state_.left = static_cast<LONG>(scene_viewport_.x);
+            scene_scissor_state_.top = static_cast<LONG>(scene_viewport_.y);
+            scene_scissor_state_.right =
+                static_cast<LONG>(scene_viewport_.x + scene_viewport_.width);
+            scene_scissor_state_.bottom =
+                static_cast<LONG>(scene_viewport_.y + scene_viewport_.height);
+
+            command_list_->RSSetViewports(1, &scene_viewport_state_);
+            command_list_->RSSetScissorRects(1, &scene_scissor_state_);
+        } else {
+            command_list_->RSSetViewports(1, &viewport_);
+            command_list_->RSSetScissorRects(1, &scissor_);
+        }
         command_list_->SetGraphicsRootSignature(root_signature_.Get());
         command_list_->SetPipelineState(pipeline_state_.Get());
         command_list_->SetGraphicsRootConstantBufferView(
@@ -286,8 +329,16 @@ public:
             return;
         }
 
+        core::Mat4 projection = projection_matrix_;
+        if (has_scene_viewport_) {
+            const float aspect =
+                static_cast<float>(scene_viewport_.width) /
+                static_cast<float>(scene_viewport_.height);
+            projection = perspective_matrix(45.0f * 3.14159265f / 180.0f, aspect, 0.1f, 100.0f);
+        }
+
         const core::Mat4 world_view = core::simd::multiply(world, view_matrix_);
-        const core::Mat4 world_view_proj = core::simd::multiply(world_view, projection_matrix_);
+        const core::Mat4 world_view_proj = core::simd::multiply(world_view, projection);
 
         TransformConstants constants{};
         copy_matrix(constants.world_view_proj, world_view_proj);
@@ -627,6 +678,15 @@ private:
         return create_upload_buffer(buffer_size, constant_buffer_);
     }
 
+    bool create_srv_descriptor_heap() {
+        D3D12_DESCRIPTOR_HEAP_DESC srv_heap_desc{};
+        srv_heap_desc.NumDescriptors = k_srv_heap_size;
+        srv_heap_desc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
+        srv_heap_desc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
+        return SUCCEEDED(
+            device_->CreateDescriptorHeap(&srv_heap_desc, IID_PPV_ARGS(&srv_heap_)));
+    }
+
     void update_view_projection() {
         const float aspect = static_cast<float>(width_) / static_cast<float>(height_);
         projection_matrix_ = perspective_matrix(45.0f * 3.14159265f / 180.0f, aspect, 0.1f, 100.0f);
@@ -672,6 +732,8 @@ private:
     uint32_t rtv_descriptor_size_ = 0;
     bool initialized_ = false;
     bool has_presented_ = false;
+    bool has_scene_viewport_ = false;
+    SceneViewport scene_viewport_{};
 
     core::Mat4 view_matrix_{};
     core::Mat4 projection_matrix_{};
@@ -682,6 +744,7 @@ private:
     ComPtr<IDXGISwapChain3> swap_chain_;
     ComPtr<ID3D12DescriptorHeap> rtv_heap_;
     ComPtr<ID3D12DescriptorHeap> dsv_heap_;
+    ComPtr<ID3D12DescriptorHeap> srv_heap_;
     ComPtr<ID3D12Resource> render_targets_[k_frame_count];
     ComPtr<ID3D12Resource> depth_stencil_;
     ComPtr<ID3D12CommandAllocator> command_allocators_[k_frame_count];
@@ -697,6 +760,8 @@ private:
 
     D3D12_VIEWPORT viewport_{};
     D3D12_RECT scissor_{};
+    D3D12_VIEWPORT scene_viewport_state_{};
+    D3D12_RECT scene_scissor_state_{};
 };
 
 } // namespace

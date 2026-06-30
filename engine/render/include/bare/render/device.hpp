@@ -19,6 +19,23 @@ struct RenderDesc {
     Backend backend = Backend::DX12;
 };
 
+#ifdef _WIN32
+struct Dx12BackendHandles {
+    void* device = nullptr;
+    void* command_queue = nullptr;
+    void* command_list = nullptr;
+    void* srv_descriptor_heap = nullptr;
+    uint32_t num_frames_in_flight = 0;
+};
+
+struct SceneViewport {
+    uint32_t x = 0;
+    uint32_t y = 0;
+    uint32_t width = 0;
+    uint32_t height = 0;
+};
+#endif
+
 class IRenderDevice {
 public:
     virtual ~IRenderDevice() = default;
@@ -28,6 +45,12 @@ public:
     virtual void draw_mesh(MeshHandle mesh, const bare::core::Mat4& world, MaterialHandle mat) = 0;
     virtual void end_frame() = 0;
     virtual void resize(uint32_t w, uint32_t h) = 0;
+
+#ifdef _WIN32
+    virtual Dx12BackendHandles get_dx12_handles() const { return {}; }
+    virtual void set_scene_viewport(const SceneViewport& viewport) { (void)viewport; }
+    virtual void* get_command_list() { return nullptr; }
+#endif
 };
 
 std::unique_ptr<IRenderDevice> create_device(Backend backend);

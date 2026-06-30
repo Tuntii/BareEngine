@@ -41,9 +41,24 @@ long long detail::window_proc(NativeWindowHandle* hwnd, unsigned int msg, unsign
     }
 
     auto* window = reinterpret_cast<Window*>(GetWindowLongPtrA(native_hwnd, GWLP_USERDATA));
-    if (window != nullptr && msg == WM_CLOSE) {
-        window->open_ = false;
-        return 0;
+    if (window != nullptr) {
+        if (msg == WM_CLOSE) {
+            window->open_ = false;
+            return 0;
+        }
+
+        if (msg == WM_SIZE) {
+            window->width_ = static_cast<uint32_t>(LOWORD(lparam));
+            window->height_ = static_cast<uint32_t>(HIWORD(lparam));
+        }
+
+        if (window->message_callback_ != nullptr) {
+            const long long result =
+                window->message_callback_(hwnd, msg, wparam, lparam);
+            if (result != 0) {
+                return result;
+            }
+        }
     }
 
     return DefWindowProcA(native_hwnd, msg, static_cast<WPARAM>(wparam), static_cast<LPARAM>(lparam));
@@ -108,6 +123,15 @@ void* Window::native_handle() const {
     return hwnd_;
 }
 
+void Window::show() {
+#ifdef _WIN32
+    if (hwnd_ != nullptr) {
+        ShowWindow(static_cast<HWND>(hwnd_), SW_SHOW);
+        UpdateWindow(static_cast<HWND>(hwnd_));
+    }
+#endif
+}
+
 void Window::poll_events() {
 #ifdef _WIN32
     MSG msg{};
@@ -116,6 +140,10 @@ void Window::poll_events() {
         DispatchMessageA(&msg);
     }
 #endif
+}
+
+void Window::set_message_callback(WindowMessageCallback callback) {
+    message_callback_ = callback;
 }
 
 uint32_t Window::width() const {
