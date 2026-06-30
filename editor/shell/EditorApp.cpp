@@ -7,6 +7,7 @@
 #include <fstream>
 
 #include "GltfSceneImport.hpp"
+#include "SceneEntityDraw.hpp"
 #include "bare/asset/gltf_importer.hpp"
 #include "bare/core/types.hpp"
 #include "imgui.h"
@@ -491,15 +492,14 @@ void EditorApp::render_scene_entities() {
             continue;
         }
 
-        render::MeshHandle mesh_handle = 0;
         if (const bare::ecs::MeshRenderer* mesh = world_.get_mesh_renderer(i)) {
-            mesh_handle = mesh->mesh_handle == bare::ecs::kUnloadedMeshHandle
-                              ? render::kInvalidMeshHandle
-                              : mesh->mesh_handle;
+            (void)mesh;
             ensure_entity_mesh_loaded(i);
-            if (const bare::ecs::MeshRenderer* refreshed = world_.get_mesh_renderer(i)) {
-                mesh_handle = refreshed->mesh_handle;
-            }
+        }
+
+        render::MeshHandle mesh_handle = render::kInvalidMeshHandle;
+        if (!resolve_entity_mesh_draw(world_, i, mesh_handle)) {
+            continue;
         }
 
         render_device_->draw_mesh(mesh_handle, build_world_matrix(*transform), 0);

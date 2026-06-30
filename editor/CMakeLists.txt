@@ -23,6 +23,7 @@ add_library(BareEditorPlayMode STATIC
     play_mode/PlayModeHost.cpp
     project/Project.cpp
     project/GltfSceneImport.cpp
+    project/SceneEntityDraw.cpp
     tests/m1_checks.cpp
 )
 

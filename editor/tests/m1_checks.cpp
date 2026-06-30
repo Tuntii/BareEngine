@@ -5,6 +5,7 @@
 #include <iostream>
 
 #include "GltfSceneImport.hpp"
+#include "SceneEntityDraw.hpp"
 #include "PlayModeHost.hpp"
 #include "Project.hpp"
 #include "ScriptRuntime.hpp"
@@ -138,9 +139,20 @@ int run_m1_integration_checks() {
     const bare::ecs::MeshRenderer* loaded_mesh =
         triangle_id != bare::ecs::kInvalidEntity ? mesh_loaded.get_mesh_renderer(triangle_id)
                                                  : nullptr;
+    const auto transform_only = mesh_world.create_entity("TransformOnly");
+    mesh_world.add_transform(transform_only, {});
+
+    bare::render::MeshHandle empty_draw_handle = bare::render::kInvalidMeshHandle;
+    bare::render::MeshHandle mesh_draw_handle = bare::render::kInvalidMeshHandle;
+    const bool draws_empty =
+        bare::editor::resolve_entity_mesh_draw(mesh_world, transform_only, empty_draw_handle);
+    const bool draws_mesh = bare::editor::resolve_entity_mesh_draw(
+        mesh_world, import_result.entity, mesh_draw_handle);
+
     if (!gltf_ok || import_result.mesh_handle == bare::render::kInvalidMeshHandle ||
         loaded_mesh == nullptr || loaded_mesh->asset_path != "assets/triangle.gltf" ||
-        loaded_mesh->mesh_handle != bare::ecs::kUnloadedMeshHandle) {
+        loaded_mesh->mesh_handle != bare::ecs::kUnloadedMeshHandle || draws_empty ||
+        !draws_mesh || mesh_draw_handle == bare::render::kInvalidMeshHandle) {
         fail("[FAIL] criterion3_gltf_mesh_entity");
     } else {
         pass("[PASS] criterion3_gltf_mesh_entity");
