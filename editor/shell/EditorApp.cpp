@@ -289,6 +289,9 @@ void EditorApp::build_imgui_ui() {
             if (ImGui::MenuItem("New Project")) {
                 create_default_project();
             }
+            if (ImGui::MenuItem("Open Project...")) {
+                open_project();
+            }
             if (ImGui::MenuItem("Save Project")) {
                 save_project();
             }
@@ -518,7 +521,34 @@ void EditorApp::create_default_project() {
     if (!project_.create_new(project_root, "DefaultProject")) {
         return;
     }
+    world_.clear();
+    selected_entity_ = bare::ecs::kInvalidEntity;
+    imported_mesh_handles_.clear();
     project_.save_scene(world_);
+}
+
+void EditorApp::open_project() {
+#ifdef _WIN32
+    char file_path[MAX_PATH] = {};
+    OPENFILENAMEA ofn{};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = static_cast<HWND>(window_.native_handle());
+    ofn.lpstrFilter = "BareEngine Project\0*.bareproj\0All Files\0*.*\0";
+    ofn.lpstrFile = file_path;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
+    ofn.lpstrTitle = "Open BareEngine Project";
+    if (!GetOpenFileNameA(&ofn)) {
+        return;
+    }
+
+    world_.clear();
+    selected_entity_ = bare::ecs::kInvalidEntity;
+    imported_mesh_handles_.clear();
+    if (!project_.open(file_path) || !project_.load_scene(world_)) {
+        project_ = Project{};
+    }
+#endif
 }
 
 void EditorApp::save_project() {
@@ -558,6 +588,9 @@ void EditorApp::import_gltf_asset() {
 
     bare::asset::GltfImporter importer;
     std::string error;
+    if (!importer.copy_external_resources(source_path, dest_path, error)) {
+        return;
+    }
     const auto mesh_data = importer.import_file(dest_path, error);
     if (!mesh_data.has_value()) {
         return;

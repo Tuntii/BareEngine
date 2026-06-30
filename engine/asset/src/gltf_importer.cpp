@@ -154,6 +154,59 @@ bool read_index_accessor(const nlohmann::json& gltf, const std::filesystem::path
 
 } // namespace
 
+bool GltfImporter::copy_external_resources(const std::filesystem::path& source_gltf,
+                                           const std::filesystem::path& dest_gltf,
+                                           std::string& out_error) const {
+    std::ifstream file(source_gltf);
+    if (!file.is_open()) {
+        out_error = "Failed to open source glTF";
+        return false;
+    }
+
+    nlohmann::json gltf;
+    try {
+        file >> gltf;
+    } catch (const std::exception&) {
+        out_error = "Invalid glTF JSON";
+        return false;
+    }
+
+    if (!gltf.contains("buffers") || !gltf["buffers"].is_array()) {
+        return true;
+    }
+
+    const std::filesystem::path source_dir = source_gltf.parent_path();
+    const std::filesystem::path dest_dir = dest_gltf.parent_path();
+    std::error_code ec;
+    std::filesystem::create_directories(dest_dir, ec);
+
+    for (const auto& buffer : gltf["buffers"]) {
+        if (!buffer.contains("uri")) {
+            continue;
+        }
+        const std::string uri = buffer["uri"].get<std::string>();
+        if (uri.rfind("data:", 0) == 0) {
+            continue;
+        }
+
+        const std::filesystem::path source_file = source_dir / uri;
+        const std::filesystem::path dest_file = dest_dir / uri;
+        std::filesystem::create_directories(dest_file.parent_path(), ec);
+        if (!std::filesystem::exists(source_file)) {
+            out_error = "Missing glTF sidecar: " + source_file.string();
+            return false;
+        }
+        std::filesystem::copy_file(source_file, dest_file,
+                                   std::filesystem::copy_options::overwrite_existing, ec);
+        if (ec) {
+            out_error = "Failed to copy sidecar: " + uri;
+            return false;
+        }
+    }
+
+    return true;
+}
+
 std::optional<MeshData> GltfImporter::import_file(const std::filesystem::path& gltf_path,
                                                   std::string& out_error) const {
     std::ifstream file(gltf_path);

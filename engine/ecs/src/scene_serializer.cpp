@@ -1,5 +1,7 @@
 #include "bare/ecs/scene_serializer.hpp"
 
+#include <unordered_map>
+
 namespace bare::ecs {
 
 namespace {
@@ -48,7 +50,6 @@ nlohmann::json SceneSerializer::to_json(const World& world) {
 
         if (const MeshRenderer* mesh = world.get_mesh_renderer(i)) {
             entity["components"]["MeshRenderer"] = {
-                {"mesh_handle", mesh->mesh_handle},
                 {"asset_path", mesh->asset_path},
             };
         }
@@ -76,9 +77,15 @@ void SceneSerializer::from_json(const nlohmann::json& j, World& world) {
         entity_list.push_back(entity_json);
     }
 
+    std::unordered_map<uint32_t, EntityId> id_map;
+
     for (const auto& entity_json : entity_list) {
-        const EntityId id = world.create_entity(
+        const uint32_t saved_id = entity_json.value("id", 0U);
+        const EntityId new_id = world.create_entity(
             entity_json.contains("name") ? entity_json["name"].get<std::string>() : "Entity");
+        if (saved_id != 0U) {
+            id_map[saved_id] = new_id;
+        }
 
         if (!entity_json.contains("components") || !entity_json["components"].is_object()) {
             continue;
@@ -97,7 +104,7 @@ void SceneSerializer::from_json(const nlohmann::json& j, World& world) {
             if (transform_json.contains("scale")) {
                 transform.scale = vec3_from_json(transform_json["scale"]);
             }
-            world.add_transform(id, transform);
+            world.add_transform(new_id, transform);
         }
 
         if (components.contains("MeshRenderer") && components["MeshRenderer"].is_object()) {
@@ -107,7 +114,7 @@ void SceneSerializer::from_json(const nlohmann::json& j, World& world) {
                 mesh.asset_path = mesh_json["asset_path"].get<std::string>();
             }
             mesh.mesh_handle = 0;
-            world.add_mesh_renderer(id, mesh);
+            world.add_mesh_renderer(new_id, mesh);
         }
 
         if (components.contains("Script") && components["Script"].is_object()) {
@@ -116,18 +123,20 @@ void SceneSerializer::from_json(const nlohmann::json& j, World& world) {
             if (script_json.contains("type_name")) {
                 script.type_name = script_json["type_name"].get<std::string>();
             }
-            world.add_script(id, script);
+            world.add_script(new_id, script);
         }
     }
 
     for (const auto& entity_json : entity_list) {
-        if (!entity_json.contains("parent")) {
+        if (!entity_json.contains("parent") || !entity_json.contains("id")) {
             continue;
         }
-        const EntityId child = entity_json["id"].get<uint32_t>() - 1;
-        const EntityId parent = entity_json["parent"].get<uint32_t>() - 1;
-        if (world.is_alive(child) && world.is_alive(parent)) {
-            world.set_parent(child, parent);
+        const uint32_t saved_child = entity_json["id"].get<uint32_t>();
+        const uint32_t saved_parent = entity_json["parent"].get<uint32_t>();
+        const auto child_it = id_map.find(saved_child);
+        const auto parent_it = id_map.find(saved_parent);
+        if (child_it != id_map.end() && parent_it != id_map.end()) {
+            world.set_parent(child_it->second, parent_it->second);
         }
     }
 }

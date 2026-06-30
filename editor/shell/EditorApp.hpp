@@ -40,6 +40,7 @@ private:
     void render_scene_entities();
     bare::core::Mat4 build_world_matrix(const bare::ecs::Transform& transform) const;
     void create_default_project();
+    void open_project();
     void save_project();
     void import_gltf_asset();
     void ensure_entity_mesh_loaded(bare::ecs::EntityId entity);
