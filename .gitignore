@@ -1,0 +1,7 @@
+/mcps
+build/
+.vs/
+x64/
+*.user
+bin/
+obj/
