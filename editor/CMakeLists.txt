@@ -22,6 +22,7 @@ add_library(BareEditorPlayMode STATIC
     play_mode/Snapshot.cpp
     play_mode/PlayModeHost.cpp
     project/Project.cpp
+    project/GltfSceneImport.cpp
     tests/m1_checks.cpp
 )
 
@@ -30,8 +31,15 @@ target_compile_definitions(BareEditorPlayMode PUBLIC
     CMAKE_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
     BARE_SCRIPTING_OUTPUT_DIR="${CMAKE_BINARY_DIR}/scripting"
 )
-target_link_libraries(BareEditorPlayMode PUBLIC BareECS BareScripting BareAsset)
-target_include_directories(BareEditorPlayMode PUBLIC ${CMAKE_SOURCE_DIR}/engine/asset/include)
+target_link_libraries(BareEditorPlayMode PUBLIC BareECS BareScripting BareAsset BareRender BareCore)
+target_include_directories(BareEditorPlayMode PUBLIC
+    ${CMAKE_SOURCE_DIR}/engine/asset/include
+    ${CMAKE_SOURCE_DIR}/engine/render/include
+    ${CMAKE_SOURCE_DIR}/engine/core/include
+)
+if(WIN32)
+    target_link_libraries(BareEditorPlayMode PUBLIC d3d12 dxgi d3dcompiler user32 gdi32)
+endif()
 
 add_executable(BareEditor
     shell/main.cpp

@@ -18,8 +18,10 @@ struct Transform {
     bare::core::Vec3 scale{1, 1, 1};
 };
 
+static constexpr uint32_t kUnloadedMeshHandle = UINT32_MAX;
+
 struct MeshRenderer {
-    uint32_t mesh_handle = 0;
+    uint32_t mesh_handle = kUnloadedMeshHandle;
     std::string asset_path;
 };
 
@@ -52,6 +54,8 @@ public:
     void add_script(EntityId id, const ScriptComponent& script);
     ScriptComponent* get_script(EntityId id);
     const ScriptComponent* get_script(EntityId id) const;
+
+    EntityId find_entity_by_name(const std::string& name) const;
 
     uint32_t entity_count() const;
     uint32_t slot_count() const;

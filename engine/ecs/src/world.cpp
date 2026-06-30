@@ -167,6 +167,15 @@ const ScriptComponent* World::get_script(EntityId id) const {
     return &slots_[id].script;
 }
 
+EntityId World::find_entity_by_name(const std::string& name) const {
+    for (EntityId i = 0; i < slots_.size(); ++i) {
+        if (is_alive(i) && slots_[i].name == name) {
+            return i;
+        }
+    }
+    return kInvalidEntity;
+}
+
 uint32_t World::entity_count() const {
     uint32_t count = 0;
     for (const auto& slot : slots_) {

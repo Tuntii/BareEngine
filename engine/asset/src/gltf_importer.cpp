@@ -157,6 +157,10 @@ bool read_index_accessor(const nlohmann::json& gltf, const std::filesystem::path
 bool GltfImporter::copy_external_resources(const std::filesystem::path& source_gltf,
                                            const std::filesystem::path& dest_gltf,
                                            std::string& out_error) const {
+    if (source_gltf.extension() == ".glb") {
+        return true;
+    }
+
     std::ifstream file(source_gltf);
     if (!file.is_open()) {
         out_error = "Failed to open source glTF";

@@ -1,14 +1,28 @@
 #include "m1_checks.hpp"
 
+#include <cmath>
 #include <filesystem>
 #include <iostream>
 
+#include "GltfSceneImport.hpp"
 #include "PlayModeHost.hpp"
 #include "Project.hpp"
 #include "ScriptRuntime.hpp"
-#include "bare/asset/gltf_importer.hpp"
+#include "bare/core/window.hpp"
 #include "bare/ecs/scene_serializer.hpp"
 #include "bare/ecs/world.hpp"
+#include "bare/render/device.hpp"
+
+namespace {
+
+bool transform_near(const bare::ecs::Transform& a, const bare::ecs::Transform& b) {
+    return std::fabs(a.position.x - b.position.x) < 0.001f &&
+           std::fabs(a.position.y - b.position.y) < 0.001f &&
+           std::fabs(a.position.z - b.position.z) < 0.001f &&
+           std::fabs(a.scale.x - b.scale.x) < 0.001f;
+}
+
+} // namespace
 
 int run_m1_integration_checks() {
     int failures = 0;
@@ -34,8 +48,11 @@ int run_m1_integration_checks() {
     const auto child = world.create_entity("Child");
     bare::ecs::Transform parent_transform{};
     parent_transform.position = {1.0f, 0.0f, 0.0f};
+    bare::ecs::Transform child_transform{};
+    child_transform.position = {0.5f, 0.25f, 0.0f};
+    child_transform.scale = {2.0f, 2.0f, 2.0f};
     world.add_transform(parent, parent_transform);
-    world.add_transform(child, {});
+    world.add_transform(child, child_transform);
     world.set_parent(child, parent);
 
     if (!project.save_scene(world) || !project.save()) {
@@ -46,11 +63,24 @@ int run_m1_integration_checks() {
     bare::editor::Project reopened;
     bare::ecs::World loaded;
     if (!reopened.open(temp_root / "M1Project.bareproj") || !reopened.load_scene(loaded) ||
-        loaded.entity_count() != 2 || loaded.get_parent(1) != 0 ||
-        loaded.get_name(0) != "Parent") {
+        loaded.entity_count() != 2) {
         fail("[FAIL] criterion1_project_roundtrip");
     } else {
-        pass("[PASS] criterion1_project_roundtrip");
+        const auto parent_id = loaded.find_entity_by_name("Parent");
+        const auto child_id = loaded.find_entity_by_name("Child");
+        const bare::ecs::Transform* parent_loaded = loaded.get_transform(parent_id);
+        const bare::ecs::Transform* child_loaded = loaded.get_transform(child_id);
+        if (parent_id == bare::ecs::kInvalidEntity || child_id == bare::ecs::kInvalidEntity ||
+            loaded.get_parent(child_id) != parent_id || parent_loaded == nullptr ||
+            child_loaded == nullptr) {
+            fail("[FAIL] criterion1_project_roundtrip");
+        } else if (
+            !transform_near(*parent_loaded, parent_transform) ||
+            !transform_near(*child_loaded, child_transform)) {
+            fail("[FAIL] criterion1_project_roundtrip");
+        } else {
+            pass("[PASS] criterion1_project_roundtrip");
+        }
     }
 
     bare::ecs::World hierarchy_world;
@@ -80,31 +110,37 @@ int run_m1_integration_checks() {
 #endif
     const std::filesystem::path fixture =
         std::filesystem::path(CMAKE_SOURCE_DIR) / "tests" / "fixtures" / "triangle.gltf";
-    const std::filesystem::path asset_copy = project.assets_path() / "triangle.gltf";
-    const std::filesystem::path bin_copy = project.assets_path() / "triangle.bin";
-    std::filesystem::create_directories(project.assets_path(), ec);
-    std::filesystem::copy_file(fixture, asset_copy, std::filesystem::copy_options::overwrite_existing,
-                               ec);
-    std::filesystem::copy_file(fixture.parent_path() / "triangle.bin", bin_copy,
-                               std::filesystem::copy_options::overwrite_existing, ec);
 
-    bare::asset::GltfImporter importer;
+    bare::core::WindowConfig window_cfg{.title = "M1", .width = 64, .height = 64};
+    bare::core::Window window(window_cfg);
+    bare::render::RenderDesc render_desc{};
+    render_desc.window_handle = window.native_handle();
+    render_desc.width = 64;
+    render_desc.height = 64;
+    auto render_device = bare::render::create_device(bare::render::Backend::DX12);
+
+    bare::ecs::World mesh_world;
+    bare::editor::GltfImportResult import_result{};
     std::string import_error;
-    const auto mesh_data = importer.import_file(asset_copy, import_error);
-    const auto mesh_entity = world.create_entity("Triangle");
-    world.add_transform(mesh_entity, {});
-    bare::ecs::MeshRenderer mesh_renderer{};
-    mesh_renderer.asset_path = "assets/triangle.gltf";
-    world.add_mesh_renderer(mesh_entity, mesh_renderer);
+    bool gltf_ok = render_device != nullptr && render_device->init(render_desc);
+    if (gltf_ok) {
+        gltf_ok = bare::editor::import_gltf_into_scene(project, mesh_world, fixture,
+                                                       render_device.get(), import_result,
+                                                       import_error);
+    }
 
     bare::ecs::SceneSerializer serializer;
-    const auto scene_json = serializer.to_json(world);
+    const auto scene_json = serializer.to_json(mesh_world);
     bare::ecs::World mesh_loaded;
     serializer.from_json(scene_json, mesh_loaded);
 
-    const bare::ecs::MeshRenderer* loaded_mesh = mesh_loaded.get_mesh_renderer(mesh_entity);
-    if (!mesh_data.has_value() || mesh_data->vertices.empty() || loaded_mesh == nullptr ||
-        loaded_mesh->asset_path != "assets/triangle.gltf") {
+    const bare::ecs::EntityId triangle_id = mesh_loaded.find_entity_by_name("triangle");
+    const bare::ecs::MeshRenderer* loaded_mesh =
+        triangle_id != bare::ecs::kInvalidEntity ? mesh_loaded.get_mesh_renderer(triangle_id)
+                                                 : nullptr;
+    if (!gltf_ok || import_result.mesh_handle == bare::render::kInvalidMeshHandle ||
+        loaded_mesh == nullptr || loaded_mesh->asset_path != "assets/triangle.gltf" ||
+        loaded_mesh->mesh_handle != bare::ecs::kUnloadedMeshHandle) {
         fail("[FAIL] criterion3_gltf_mesh_entity");
     } else {
         pass("[PASS] criterion3_gltf_mesh_entity");

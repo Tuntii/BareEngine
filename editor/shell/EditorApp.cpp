@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <fstream>
 
+#include "GltfSceneImport.hpp"
 #include "bare/asset/gltf_importer.hpp"
 #include "bare/core/types.hpp"
 #include "imgui.h"
@@ -492,7 +493,9 @@ void EditorApp::render_scene_entities() {
 
         render::MeshHandle mesh_handle = 0;
         if (const bare::ecs::MeshRenderer* mesh = world_.get_mesh_renderer(i)) {
-            mesh_handle = mesh->mesh_handle;
+            mesh_handle = mesh->mesh_handle == bare::ecs::kUnloadedMeshHandle
+                              ? render::kInvalidMeshHandle
+                              : mesh->mesh_handle;
             ensure_entity_mesh_loaded(i);
             if (const bare::ecs::MeshRenderer* refreshed = world_.get_mesh_renderer(i)) {
                 mesh_handle = refreshed->mesh_handle;
@@ -578,60 +581,28 @@ void EditorApp::import_gltf_asset() {
         return;
     }
 
-    const std::filesystem::path source_path = file_path;
-    const std::filesystem::path dest_path =
-        project_.assets_path() / source_path.filename();
-    std::error_code ec;
-    std::filesystem::create_directories(project_.assets_path(), ec);
-    std::filesystem::copy_file(source_path, dest_path,
-                               std::filesystem::copy_options::overwrite_existing, ec);
-
-    bare::asset::GltfImporter importer;
+    GltfImportResult result{};
     std::string error;
-    if (!importer.copy_external_resources(source_path, dest_path, error)) {
-        return;
-    }
-    const auto mesh_data = importer.import_file(dest_path, error);
-    if (!mesh_data.has_value()) {
+    if (!import_gltf_into_scene(project_, world_, file_path, render_device_.get(), result, error)) {
         return;
     }
 
-    std::vector<render::MeshUploadVertex> upload_vertices(mesh_data->vertices.size());
-    for (size_t i = 0; i < mesh_data->vertices.size(); ++i) {
-        std::memcpy(upload_vertices[i].position, mesh_data->vertices[i].position,
-                    sizeof(float) * 3);
-        std::memcpy(upload_vertices[i].color, mesh_data->vertices[i].color, sizeof(float) * 4);
+    if (result.mesh_handle != render::kInvalidMeshHandle) {
+        const std::filesystem::path source_path = file_path;
+        const std::string relative_asset =
+            (std::filesystem::path("assets") / source_path.filename()).generic_string();
+        imported_mesh_handles_[relative_asset] = result.mesh_handle;
     }
 
-    render::MeshUploadDesc upload{};
-    upload.vertices = upload_vertices.data();
-    upload.vertex_count = static_cast<uint32_t>(upload_vertices.size());
-    upload.indices = mesh_data->indices.data();
-    upload.index_count = static_cast<uint32_t>(mesh_data->indices.size());
-    const render::MeshHandle handle = render_device_->register_mesh(upload);
-    if (handle == 0) {
-        return;
-    }
-
-    const std::string relative_asset =
-        (std::filesystem::path("assets") / source_path.filename()).generic_string();
-    imported_mesh_handles_[relative_asset] = handle;
-
-    const auto entity = world_.create_entity(source_path.stem().string());
-    bare::ecs::Transform transform{};
-    world_.add_transform(entity, transform);
-    bare::ecs::MeshRenderer mesh_renderer{};
-    mesh_renderer.mesh_handle = handle;
-    mesh_renderer.asset_path = relative_asset;
-    world_.add_mesh_renderer(entity, mesh_renderer);
-    selected_entity_ = entity;
+    selected_entity_ = result.entity;
     save_project();
 #endif
 }
 
 void EditorApp::ensure_entity_mesh_loaded(bare::ecs::EntityId entity) {
     bare::ecs::MeshRenderer* mesh = world_.get_mesh_renderer(entity);
-    if (mesh == nullptr || mesh->mesh_handle != 0 || mesh->asset_path.empty()) {
+    if (mesh == nullptr || mesh->mesh_handle != bare::ecs::kUnloadedMeshHandle ||
+        mesh->asset_path.empty()) {
         return;
     }
 
@@ -661,8 +632,12 @@ void EditorApp::ensure_entity_mesh_loaded(bare::ecs::EntityId entity) {
     upload.vertex_count = static_cast<uint32_t>(upload_vertices.size());
     upload.indices = mesh_data->indices.data();
     upload.index_count = static_cast<uint32_t>(mesh_data->indices.size());
-    mesh->mesh_handle = render_device_->register_mesh(upload);
-    imported_mesh_handles_[mesh->asset_path] = mesh->mesh_handle;
+    const render::MeshHandle handle = render_device_->register_mesh(upload);
+    if (handle == render::kInvalidMeshHandle) {
+        return;
+    }
+    mesh->mesh_handle = handle;
+    imported_mesh_handles_[mesh->asset_path] = handle;
 }
 
 void EditorApp::draw_hierarchy_entity(bare::ecs::EntityId entity, int depth) {

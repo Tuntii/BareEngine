@@ -322,7 +322,7 @@ public:
     MeshHandle register_mesh(const MeshUploadDesc& desc) override {
         if (!device_ || desc.vertices == nullptr || desc.indices == nullptr ||
             desc.vertex_count == 0 || desc.index_count == 0) {
-            return 0;
+            return kInvalidMeshHandle;
         }
 
         GpuMesh gpu_mesh{};
@@ -337,21 +337,21 @@ public:
         }
 
         if (!create_upload_buffer(vertices.size() * sizeof(Vertex), gpu_mesh.vertex_buffer)) {
-            return 0;
+            return kInvalidMeshHandle;
         }
         if (!create_upload_buffer(desc.index_count * sizeof(uint16_t), gpu_mesh.index_buffer)) {
-            return 0;
+            return kInvalidMeshHandle;
         }
 
         void* mapped = nullptr;
         if (FAILED(gpu_mesh.vertex_buffer->Map(0, nullptr, &mapped))) {
-            return 0;
+            return kInvalidMeshHandle;
         }
         std::memcpy(mapped, vertices.data(), vertices.size() * sizeof(Vertex));
         gpu_mesh.vertex_buffer->Unmap(0, nullptr);
 
         if (FAILED(gpu_mesh.index_buffer->Map(0, nullptr, &mapped))) {
-            return 0;
+            return kInvalidMeshHandle;
         }
         std::memcpy(mapped, desc.indices, desc.index_count * sizeof(uint16_t));
         gpu_mesh.index_buffer->Unmap(0, nullptr);

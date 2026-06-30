@@ -11,6 +11,7 @@ enum class Backend { DX12, Vulkan };
 
 using MeshHandle = uint32_t;
 using MaterialHandle = uint32_t;
+static constexpr MeshHandle kInvalidMeshHandle = UINT32_MAX;
 
 struct MeshUploadVertex {
     float position[3];

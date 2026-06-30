@@ -113,7 +113,7 @@ void SceneSerializer::from_json(const nlohmann::json& j, World& world) {
             if (mesh_json.contains("asset_path")) {
                 mesh.asset_path = mesh_json["asset_path"].get<std::string>();
             }
-            mesh.mesh_handle = 0;
+            mesh.mesh_handle = kUnloadedMeshHandle;
             world.add_mesh_renderer(new_id, mesh);
         }
 
