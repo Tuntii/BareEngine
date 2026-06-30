@@ -29,8 +29,28 @@ target_link_libraries(BareEditor PRIVATE
     BareCore
     BareRender
     BareECS
+    BareScripting
     imgui
 )
+
+target_include_directories(BareEditor PRIVATE
+    ${CMAKE_SOURCE_DIR}/engine/scripting
+)
+
+target_compile_definitions(BareEditor PRIVATE
+    BARE_SCRIPTING_OUTPUT_DIR="${CMAKE_BINARY_DIR}/scripting"
+)
+
+add_dependencies(BareEditor BareScriptingManaged)
+
+if(WIN32 AND BARE_DOTNET_HOST_DIR)
+    add_custom_command(TARGET BareEditor POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${BARE_DOTNET_HOST_DIR}/nethost.dll"
+            $<TARGET_FILE_DIR:BareEditor>
+        VERBATIM
+    )
+endif()
 
 if(WIN32)
     target_link_libraries(BareEditor PRIVATE
