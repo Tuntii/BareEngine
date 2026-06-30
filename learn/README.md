@@ -6,11 +6,11 @@ This folder documents **what we built and why**, subsystem by subsystem. Written
 
 | Path | Status | Milestone |
 |------|--------|-----------|
-| `core/simd-math.md` | Pending | M0 |
+| `core/simd-math.md` | Done | M0 |
 | `ecs/archetype-storage.md` | Pending | M0 |
-| `rendering/dx12-forward-pipeline.md` | Pending | M0 |
-| `editor/imgui-docking.md` | Pending | M0 |
-| `editor/edit-play-snapshot.md` | Pending | M0 |
+| `rendering/dx12-forward-pipeline.md` | Done | M0 |
+| `editor/imgui-docking.md` | Done | M0 |
+| `editor/edit-play-snapshot.md` | Done | M0 |
 | `physics/spatial-hash-broadphase.md` | Pending | M1 |
 | `rpg-data/quest-graph-schema.md` | Pending | M3 |
 | `networking/zone-shard-model.md` | Pending | M5 |
