@@ -51,6 +51,8 @@ void World::destroy_entity(EntityId id) {
     slots_[id].has_zone = false;
     slots_[id].has_spawn = false;
     slots_[id].has_portal = false;
+    slots_[id].has_dialog = false;
+    slots_[id].has_loot = false;
 }
 
 void World::set_name(EntityId id, const std::string& name) {
@@ -225,6 +227,44 @@ const Portal* World::get_portal(EntityId id) const {
         return nullptr;
     }
     return &slots_[id].portal;
+}
+
+void World::add_dialog_binding(EntityId id, const DialogBinding& binding) {
+    if (!is_alive(id)) {
+        return;
+    }
+    slots_[id].dialog_binding = binding;
+    slots_[id].has_dialog = true;
+}
+
+DialogBinding* World::get_dialog_binding(EntityId id) {
+    return const_cast<DialogBinding*>(static_cast<const World*>(this)->get_dialog_binding(id));
+}
+
+const DialogBinding* World::get_dialog_binding(EntityId id) const {
+    if (!is_alive(id) || !slots_[id].has_dialog) {
+        return nullptr;
+    }
+    return &slots_[id].dialog_binding;
+}
+
+void World::add_loot_binding(EntityId id, const LootBinding& binding) {
+    if (!is_alive(id)) {
+        return;
+    }
+    slots_[id].loot_binding = binding;
+    slots_[id].has_loot = true;
+}
+
+LootBinding* World::get_loot_binding(EntityId id) {
+    return const_cast<LootBinding*>(static_cast<const World*>(this)->get_loot_binding(id));
+}
+
+const LootBinding* World::get_loot_binding(EntityId id) const {
+    if (!is_alive(id) || !slots_[id].has_loot) {
+        return nullptr;
+    }
+    return &slots_[id].loot_binding;
 }
 
 EntityId World::find_entity_by_name(const std::string& name) const {

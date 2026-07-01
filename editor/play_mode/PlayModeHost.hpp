@@ -1,5 +1,6 @@
 #pragma once
 
+#include "RpgPlayManager.hpp"
 #include "Snapshot.hpp"
 #include "ZonePlayManager.hpp"
 
@@ -28,10 +29,15 @@ public:
     bool is_running() const { return mode_ == EditorMode::Running; }
     ZonePlayManager& zone_manager() { return zone_manager_; }
     const ZonePlayManager& zone_manager() const { return zone_manager_; }
+    RpgPlayManager& rpg_manager() { return rpg_manager_; }
+    const RpgPlayManager& rpg_manager() const { return rpg_manager_; }
+
+    void notify_mob_killed(bare::ecs::World& world, bare::ecs::EntityId mob);
 
 private:
     Snapshot snapshot_;
     ZonePlayManager zone_manager_;
+    RpgPlayManager rpg_manager_;
     EditorMode mode_ = EditorMode::Edit;
     bare::scripting::ScriptRuntime* script_runtime_ = nullptr;
     Project* project_ = nullptr;

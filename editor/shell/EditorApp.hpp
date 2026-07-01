@@ -9,9 +9,13 @@
 #include "bare/ecs/world.hpp"
 #include "bare/render/device.hpp"
 
+#include "AssetCatalog.hpp"
+#include "BareEditorModule.hpp"
 #include "PlayModeHost.hpp"
 #include "Project.hpp"
 #include "ScriptRuntime.hpp"
+#include "SpawnTable.hpp"
+#include "TransformUndoStack.hpp"
 #include "ZoneDefinition.hpp"
 #include "bare/physics/heightmap.hpp"
 
@@ -50,9 +54,19 @@ private:
     void import_terrain_heightmap();
     void apply_terrain_brush();
     void save_active_zone();
+    void save_active_spawn_table();
+    void save_active_zone_scene();
     void sync_portals_from_zone();
     void reload_zone_state(uint16_t zone_id);
+    void load_spawn_table_for_editing(int table_index);
+    void draw_asset_browser();
+    void build_player_package();
+    void refresh_asset_catalog();
+    void place_selected_asset();
+    void begin_transform_edit(bare::ecs::EntityId entity);
+    void commit_transform_edit(bare::ecs::EntityId entity);
     void draw_zone_boundary_overlay(float origin_x, float origin_y, float width, float height);
+    EditorModuleContext& make_module_context();
 
     core::Window window_{{.title = "BareEngine Editor", .width = 1280, .height = 720}};
     std::unique_ptr<render::IRenderDevice> render_device_;
@@ -73,8 +87,20 @@ private:
     bool has_terrain_ = false;
     ZoneDefinition active_zone_{};
     bool has_active_zone_ = false;
+    uint16_t selected_zone_id_ = 1;
+    SpawnTable active_spawn_table_{};
+    std::string active_spawn_table_rel_;
+    int selected_spawn_table_index_ = -1;
     int brush_radius_ = 3;
     float brush_strength_ = 1.0f;
+    EditorModuleRegistry module_registry_{};
+    EditorModuleContext module_context_{};
+    TransformUndoStack transform_undo_stack_{};
+    std::vector<AssetEntry> asset_entries_{};
+    int selected_asset_index_ = -1;
+    bool transform_edit_active_ = false;
+    bare::ecs::EntityId transform_edit_entity_ = bare::ecs::kInvalidEntity;
+    bare::ecs::Transform transform_edit_before_{};
 };
 
 } // namespace bare::editor

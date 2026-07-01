@@ -7,7 +7,7 @@
 #include "PlayModeHost.hpp"
 #include "Project.hpp"
 #include "SpawnTable.hpp"
-#include "ZoneDefinition.hpp"
+#include "ZoneAuthoring.hpp"
 #include "ZonePlayManager.hpp"
 #include "ZoneWorldSync.hpp"
 #include "bare/physics/heightmap.hpp"
@@ -17,6 +17,27 @@ namespace {
 bool bounds_equal(const bare::core::AABB& a, const bare::core::AABB& b, float tol = 0.001f) {
     return std::fabs(a.min.x - b.min.x) < tol && std::fabs(a.min.z - b.min.z) < tol &&
            std::fabs(a.max.x - b.max.x) < tol && std::fabs(a.max.z - b.max.z) < tol;
+}
+
+bare::editor::ZoneDefinition make_zone1_def() {
+    bare::editor::ZoneDefinition zone{};
+    zone.zone_id = 1;
+    zone.name = "ZoneOne";
+    zone.bounds.min = {-100.0f, 0.0f, -100.0f};
+    zone.bounds.max = {100.0f, 50.0f, 100.0f};
+    zone.terrain_path = "assets/terrain/test_heightmap.raw";
+    zone.portals.push_back(
+        bare::editor::ZonePortalDef{"to_zone2", {1.0f, 0.0f, 0.0f}, 2, {-10.0f, 0.0f, 0.0f}});
+    return zone;
+}
+
+bare::editor::ZoneDefinition make_zone2_def() {
+    bare::editor::ZoneDefinition zone{};
+    zone.zone_id = 2;
+    zone.name = "ZoneTwo";
+    zone.bounds.min = {-200.0f, 0.0f, -200.0f};
+    zone.bounds.max = {200.0f, 80.0f, 200.0f};
+    return zone;
 }
 
 } // namespace
@@ -68,84 +89,60 @@ int run_m2_integration_checks() {
         pass("[PASS] criterion1_terrain_roundtrip");
     }
 
-    bare::editor::ZoneDefinition zone1{};
-    zone1.zone_id = 1;
-    zone1.name = "ZoneOne";
-    zone1.bounds.min = {-100.0f, 0.0f, -100.0f};
-    zone1.bounds.max = {100.0f, 50.0f, 100.0f};
-    zone1.terrain_path = "assets/terrain/test_heightmap.raw";
-    zone1.spawn_tables = {"data/spawns/zone1_mobs.json"};
-    zone1.portals.push_back(
-        bare::editor::ZonePortalDef{"to_zone2", {1.0f, 0.0f, 0.0f}, 2, {-10.0f, 0.0f, 0.0f}});
+    std::string authoring_error;
+    const bare::editor::SpawnTable zone1_spawns{
+        "Zone1Mobs", {{101, 2, {5.0f, 0.0f, 5.0f}, 0.2f}}};
+    const bare::editor::SpawnTable zone2_spawns{
+        "Zone2Mobs", {{202, 1, {1.0f, 0.0f, 1.0f}, 20.0f}}};
 
-    bare::editor::ZoneDefinition zone2{};
-    zone2.zone_id = 2;
-    zone2.name = "ZoneTwo";
-    zone2.bounds.min = {-200.0f, 0.0f, -200.0f};
-    zone2.bounds.max = {200.0f, 80.0f, 200.0f};
-    zone2.spawn_tables = {"data/spawns/zone2_mobs.json"};
-
-    const std::filesystem::path zones_dir =
-        project.data().root / project.data().data_root / "zones";
-    const std::filesystem::path spawns_dir =
-        project.data().root / project.data().data_root / "spawns";
-    std::filesystem::create_directories(zones_dir, ec);
-    std::filesystem::create_directories(spawns_dir, ec);
-
-    bare::editor::ZoneDefinitionIO zone_io;
-    std::string zone_error;
-    if (!zone_io.save(zones_dir / "zone_1.json", zone1, zone_error) ||
-        !zone_io.save(zones_dir / "zone_2.json", zone2, zone_error)) {
+    if (!bare::editor::persist_zone_with_scene(
+            project, make_zone1_def(), zone1_spawns, {{"Zone1Marker", {0.0f, 0.0f, 0.0f}}},
+            authoring_error) ||
+        !bare::editor::persist_zone_with_scene(
+            project, make_zone2_def(), zone2_spawns, {{"Zone2Marker", {50.0f, 0.0f, 50.0f}}},
+            authoring_error)) {
         fail("[FAIL] criterion2_zone_bounds");
         return failures > 0 ? 1 : 0;
     }
 
     bare::editor::ZoneDefinition loaded_zone{};
-    if (!zone_io.load(zones_dir / "zone_1.json", loaded_zone, zone_error) ||
-        loaded_zone.zone_id != 1 || !bounds_equal(loaded_zone.bounds, zone1.bounds) ||
-        loaded_zone.portals.empty()) {
+    bare::ecs::World zone_world;
+    bare::physics::HeightmapTerrain zone_terrain;
+    bool has_terrain = false;
+    if (!bare::editor::load_editor_zone(project, 1, zone_world, loaded_zone, zone_terrain,
+                                        has_terrain) ||
+        loaded_zone.zone_id != 1 || !bounds_equal(loaded_zone.bounds, make_zone1_def().bounds) ||
+        loaded_zone.portals.empty() || !zone_scene_exists(project, loaded_zone)) {
         fail("[FAIL] criterion2_zone_bounds");
     } else {
         pass("[PASS] criterion2_zone_bounds");
     }
 
-    bare::editor::SpawnTable zone1_spawns{};
-    zone1_spawns.name = "Zone1Mobs";
-    zone1_spawns.spawns.push_back({101, 2, {5.0f, 0.0f, 5.0f}, 0.2f});
-
-    bare::editor::SpawnTable zone2_spawns{};
-    zone2_spawns.name = "Zone2Mobs";
-    zone2_spawns.spawns.push_back({202, 1, {1.0f, 0.0f, 1.0f}, 20.0f});
-
-    bare::editor::SpawnTableIO spawn_io;
-    std::string spawn_error;
-    spawn_io.save(spawns_dir / "zone1_mobs.json", zone1_spawns, spawn_error);
-    spawn_io.save(spawns_dir / "zone2_mobs.json", zone2_spawns, spawn_error);
-
     bare::ecs::World portal_world;
-    const auto player = portal_world.create_entity("Player");
-    bare::ecs::Transform player_transform{};
-    player_transform.position = {0.0f, 0.0f, 0.0f};
-    portal_world.add_transform(player, player_transform);
-    bare::ecs::ZoneId player_zone{};
-    player_zone.zone_id = 1;
-    portal_world.add_zone_id(player, player_zone);
+    bare::editor::ensure_play_player(portal_world, 1, {0.0f, 0.0f, 0.0f});
 
     bare::editor::PlayModeHost play_host;
     play_host.set_project(&project);
     if (!play_host.start(portal_world)) {
         fail("[FAIL] criterion3_portal_zone_switch");
     } else {
-        if (portal_world.find_entity_by_name("Portal_to_zone2") == bare::ecs::kInvalidEntity) {
+        const bare::editor::ZonePlayManager& zone_mgr = play_host.zone_manager();
+        bare::ecs::EntityId player = portal_world.find_entity_by_name("Player");
+        if (!zone_mgr.zone_scene_loaded() || player == bare::ecs::kInvalidEntity ||
+            portal_world.find_entity_by_name("Zone1Marker") == bare::ecs::kInvalidEntity ||
+            portal_world.find_entity_by_name("Portal_to_zone2") == bare::ecs::kInvalidEntity) {
             fail("[FAIL] criterion3_portal_zone_switch");
         } else if (bare::ecs::Transform* moved = portal_world.get_transform(player)) {
             moved->position = {1.5f, 0.0f, 0.0f};
             play_host.update(portal_world, 0.1f);
 
-            const uint16_t active_zone = play_host.zone_manager().active_zone();
+            player = portal_world.find_entity_by_name("Player");
+            const uint16_t active_zone = zone_mgr.active_zone();
             const bare::ecs::Transform* after = portal_world.get_transform(player);
-            if (active_zone != 2 || after == nullptr ||
-                std::fabs(after->position.x + 10.0f) > 0.01f) {
+            if (active_zone != 2 || !zone_mgr.zone_scene_loaded() || after == nullptr ||
+                std::fabs(after->position.x + 10.0f) > 0.01f ||
+                portal_world.find_entity_by_name("Zone2Marker") == bare::ecs::kInvalidEntity ||
+                portal_world.find_entity_by_name("Zone1Marker") != bare::ecs::kInvalidEntity) {
                 fail("[FAIL] criterion3_portal_zone_switch");
             } else {
                 pass("[PASS] criterion3_portal_zone_switch");
@@ -162,7 +159,7 @@ int run_m2_integration_checks() {
         spawn_manager.spawned_mob_count() != 2) {
         fail("[FAIL] criterion4_spawn_table_play");
     } else {
-        const bare::ecs::EntityId first_mob = spawn_world.find_entity_by_name("Mob_101");
+        const bare::ecs::EntityId first_mob = spawn_world.find_entity_by_name("Mob_101_0");
         spawn_manager.notify_mob_killed(spawn_world, first_mob);
         if (spawn_manager.spawned_mob_count() != 1) {
             fail("[FAIL] criterion4_spawn_table_play");

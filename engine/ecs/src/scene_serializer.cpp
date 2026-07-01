@@ -79,6 +79,14 @@ nlohmann::json SceneSerializer::to_json(const World& world) {
             };
         }
 
+        if (const DialogBinding* dialog = world.get_dialog_binding(i)) {
+            entity["components"]["DialogBinding"] = {{"dialog_id", dialog->dialog_id}};
+        }
+
+        if (const LootBinding* loot = world.get_loot_binding(i)) {
+            entity["components"]["LootBinding"] = {{"loot_table", loot->loot_table}};
+        }
+
         j["entities"].push_back(entity);
     }
 
@@ -168,6 +176,18 @@ void SceneSerializer::from_json(const nlohmann::json& j, World& world) {
             }
             portal.trigger_radius = portal_json.value("trigger_radius", 2.0f);
             world.add_portal(new_id, portal);
+        }
+
+        if (components.contains("DialogBinding") && components["DialogBinding"].is_object()) {
+            DialogBinding binding{};
+            binding.dialog_id = components["DialogBinding"].value("dialog_id", "");
+            world.add_dialog_binding(new_id, binding);
+        }
+
+        if (components.contains("LootBinding") && components["LootBinding"].is_object()) {
+            LootBinding binding{};
+            binding.loot_table = components["LootBinding"].value("loot_table", "");
+            world.add_loot_binding(new_id, binding);
         }
     }
 

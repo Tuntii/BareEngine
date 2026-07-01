@@ -14,6 +14,7 @@ void ZonePlayManager::reset() {
     pending_respawns_.clear();
     spawned_mob_count_ = 0;
     portal_cooldown_ = 0.0f;
+    zone_scene_loaded_ = false;
 }
 
 bool ZonePlayManager::load_zone(const Project& project, uint16_t zone_id) {
@@ -59,7 +60,9 @@ void ZonePlayManager::despawn_mobs(bare::ecs::World& world) {
 bare::ecs::EntityId ZonePlayManager::spawn_mob_from_entry(bare::ecs::World& world,
                                                           const SpawnEntry& entry,
                                                           uint32_t index_offset) {
-    const auto mob = world.create_entity("Mob_" + std::to_string(entry.mob_id));
+    const std::string mob_name =
+        "Mob_" + std::to_string(entry.mob_id) + "_" + std::to_string(index_offset);
+    const auto mob = world.create_entity(mob_name);
     bare::ecs::Transform transform{};
     transform.position = entry.position;
     transform.position.x += static_cast<float>(index_offset) * 0.5f;
@@ -179,7 +182,13 @@ bool ZonePlayManager::activate_zone(const Project& project, bare::ecs::World& wo
     }
 
     remove_zone_portal_entities(world);
-    (void)load_zone_scene(project, active_def_, world);
+    zone_scene_loaded_ = false;
+    if (zone_scene_exists(project, active_def_)) {
+        if (!load_zone_scene(project, active_def_, world)) {
+            return false;
+        }
+        zone_scene_loaded_ = true;
+    }
     sync_zone_portals_to_world(world, active_def_);
 
     bare::ecs::EntityId player = world.find_entity_by_name("Player");
@@ -237,7 +246,8 @@ bool ZonePlayManager::try_portal_transition(const Project& project, bare::ecs::W
         }
 
         const uint16_t target_zone = portal->target_zone;
-        if (!activate_zone(project, world, target_zone, player, &portal->target_position)) {
+        const bare::core::Vec3 target_position = portal->target_position;
+        if (!activate_zone(project, world, target_zone, player, &target_position)) {
             return false;
         }
 

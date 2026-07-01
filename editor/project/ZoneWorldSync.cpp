@@ -65,6 +65,11 @@ bool load_zone_terrain(const Project& project, const ZoneDefinition& def,
     return terrain.load_raw(terrain_file, width, height, 1.0f);
 }
 
+bool zone_scene_exists(const Project& project, const ZoneDefinition& def) {
+    std::error_code ec;
+    return std::filesystem::exists(zone_scene_path(project, def), ec);
+}
+
 bool load_zone_scene(const Project& project, const ZoneDefinition& def, bare::ecs::World& world) {
     const std::filesystem::path scene_path = zone_scene_path(project, def);
     std::ifstream file(scene_path);
@@ -73,10 +78,43 @@ bool load_zone_scene(const Project& project, const ZoneDefinition& def, bare::ec
     }
 
     nlohmann::json scene_json;
-    file >> scene_json;
+    try {
+        file >> scene_json;
+    } catch (const std::exception&) {
+        return false;
+    }
+
     bare::ecs::SceneSerializer serializer;
     serializer.from_json(scene_json, world);
     return true;
+}
+
+bool save_zone_scene(const Project& project, ZoneDefinition& def, const bare::ecs::World& world) {
+    if (def.scene_path.empty()) {
+        def.scene_path = default_zone_scene_rel(def.zone_id);
+    }
+
+    const std::filesystem::path scene_path = zone_scene_path(project, def);
+    std::error_code ec;
+    std::filesystem::create_directories(scene_path.parent_path(), ec);
+
+    bare::ecs::SceneSerializer serializer;
+    const nlohmann::json scene_json = serializer.to_json(world);
+
+    std::ofstream file(scene_path);
+    if (!file.is_open()) {
+        return false;
+    }
+    file << scene_json.dump(2);
+    return file.good();
+}
+
+bool load_zone_scene_if_present(const Project& project, const ZoneDefinition& def,
+                                bare::ecs::World& world) {
+    if (!zone_scene_exists(project, def)) {
+        return true;
+    }
+    return load_zone_scene(project, def, world);
 }
 
 void remove_zone_portal_entities(bare::ecs::World& world) {
@@ -156,6 +194,7 @@ void load_editor_zone_state(const Project& project, uint16_t zone_id, ZoneDefini
         out_has_terrain = true;
     }
 
+    (void)load_zone_scene_if_present(project, out_zone, world);
     sync_zone_portals_to_world(world, out_zone);
 }
 

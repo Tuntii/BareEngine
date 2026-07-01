@@ -6,6 +6,8 @@
 #include <filesystem>
 #include <fstream>
 
+#include "PlayerDistBuild.hpp"
+#include "ZoneAuthoring.hpp"
 #include "ZoneDefinition.hpp"
 #include "ZoneWorldSync.hpp"
 
@@ -167,6 +169,7 @@ bool EditorApp::init() {
 #define BARE_SCRIPTING_OUTPUT_DIR "build/scripting"
 #endif
     script_runtime_.initialize(BARE_SCRIPTING_OUTPUT_DIR);
+    module_registry_.register_builtin_modules();
     create_default_project();
 
     imgui_initialized_ = true;
@@ -198,6 +201,16 @@ void EditorApp::frame() {
     ImGui_ImplDX12_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
+
+    ImGuiIO& io = ImGui::GetIO();
+    if (play_mode_host_.mode() == EditorMode::Edit && !io.WantTextInput) {
+        if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Z)) {
+            transform_undo_stack_.undo(world_);
+        }
+        if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_Y)) {
+            transform_undo_stack_.redo(world_);
+        }
+    }
 
     if (play_mode_host_.is_running()) {
         play_mode_host_.update(world_, ImGui::GetIO().DeltaTime);
@@ -267,10 +280,13 @@ void EditorApp::setup_default_docking_layout() {
         ImGui::DockBuilderSplitNode(dock_main, ImGuiDir_Left, 0.22f, nullptr, &dock_main);
     ImGuiID dock_right =
         ImGui::DockBuilderSplitNode(dock_main, ImGuiDir_Right, 0.26f, nullptr, &dock_main);
+    ImGuiID dock_bottom =
+        ImGui::DockBuilderSplitNode(dock_main, ImGuiDir_Down, 0.28f, nullptr, &dock_main);
 
     ImGui::DockBuilderDockWindow("Hierarchy", dock_left);
     ImGui::DockBuilderDockWindow("Scene Viewport", dock_main);
     ImGui::DockBuilderDockWindow("Inspector", dock_right);
+    ImGui::DockBuilderDockWindow("Asset Browser", dock_bottom);
     ImGui::DockBuilderFinish(dockspace_id);
 }
 
@@ -307,15 +323,35 @@ void EditorApp::build_imgui_ui() {
             if (ImGui::MenuItem("Import Terrain Heightmap...")) {
                 import_terrain_heightmap();
             }
+            if (ImGui::MenuItem("Build Player")) {
+                build_player_package();
+            }
             if (ImGui::MenuItem("Exit")) {
                 running_ = false;
             }
             ImGui::EndMenu();
         }
 
+        if (ImGui::BeginMenu("Edit")) {
+            const bool can_undo = transform_undo_stack_.can_undo();
+            const bool can_redo = transform_undo_stack_.can_redo();
+            if (ImGui::MenuItem("Undo Transform", "Ctrl+Z", false, can_undo)) {
+                transform_undo_stack_.undo(world_);
+            }
+            if (ImGui::MenuItem("Redo Transform", "Ctrl+Y", false, can_redo)) {
+                transform_undo_stack_.redo(world_);
+            }
+            ImGui::EndMenu();
+        }
+
         if (play_mode_host_.mode() == EditorMode::Edit) {
             if (ImGui::MenuItem("Play")) {
-                play_mode_host_.start(world_);
+                const uint16_t play_zone =
+                    has_active_zone_ ? active_zone_.zone_id : selected_zone_id_;
+                ensure_play_player(world_, play_zone);
+                if (play_mode_host_.start(world_)) {
+                    module_registry_.notify_play_started(make_module_context());
+                }
             }
         } else {
             if (ImGui::MenuItem("Stop")) {
@@ -414,8 +450,26 @@ void EditorApp::build_imgui_ui() {
             ImGui::TextUnformatted("Transform");
             if (play_mode_host_.mode() == EditorMode::Edit) {
                 ImGui::DragFloat3("Position", &transform->position.x, 0.05f);
+                if (ImGui::IsItemActivated()) {
+                    begin_transform_edit(selected_entity_);
+                }
+                if (ImGui::IsItemDeactivatedAfterEdit()) {
+                    commit_transform_edit(selected_entity_);
+                }
                 ImGui::DragFloat3("Rotation", &transform->rotation_euler.x, 0.5f);
+                if (ImGui::IsItemActivated()) {
+                    begin_transform_edit(selected_entity_);
+                }
+                if (ImGui::IsItemDeactivatedAfterEdit()) {
+                    commit_transform_edit(selected_entity_);
+                }
                 ImGui::DragFloat3("Scale", &transform->scale.x, 0.01f, 0.01f, 100.0f);
+                if (ImGui::IsItemActivated()) {
+                    begin_transform_edit(selected_entity_);
+                }
+                if (ImGui::IsItemDeactivatedAfterEdit()) {
+                    commit_transform_edit(selected_entity_);
+                }
             } else {
                 ImGui::Text("Position: %.2f, %.2f, %.2f", transform->position.x,
                             transform->position.y, transform->position.z);
@@ -450,6 +504,24 @@ void EditorApp::build_imgui_ui() {
             ImGui::DragFloat("Respawn (s)", &spawn->respawn_seconds, 0.5f, 0.0f, 600.0f);
         }
 
+        if (bare::ecs::DialogBinding* dialog = world_.get_dialog_binding(selected_entity_)) {
+            ImGui::Separator();
+            char dialog_buffer[128] = {};
+            std::snprintf(dialog_buffer, sizeof(dialog_buffer), "%s", dialog->dialog_id.c_str());
+            if (ImGui::InputText("Dialog ID", dialog_buffer, sizeof(dialog_buffer))) {
+                dialog->dialog_id = dialog_buffer;
+            }
+        }
+
+        if (bare::ecs::LootBinding* loot = world_.get_loot_binding(selected_entity_)) {
+            ImGui::Separator();
+            char loot_buffer[256] = {};
+            std::snprintf(loot_buffer, sizeof(loot_buffer), "%s", loot->loot_table.c_str());
+            if (ImGui::InputText("Loot Table", loot_buffer, sizeof(loot_buffer))) {
+                loot->loot_table = loot_buffer;
+            }
+        }
+
         if (bare::ecs::Portal* portal = world_.get_portal(selected_entity_)) {
             ImGui::Separator();
             int target_zone = portal->target_zone;
@@ -478,6 +550,14 @@ void EditorApp::build_imgui_ui() {
                 bare::ecs::Portal portal{};
                 portal.trigger_radius = 2.0f;
                 world_.add_portal(selected_entity_, portal);
+            }
+            if (world_.get_dialog_binding(selected_entity_) == nullptr &&
+                ImGui::Button("Add DialogBinding")) {
+                world_.add_dialog_binding(selected_entity_, {});
+            }
+            if (world_.get_loot_binding(selected_entity_) == nullptr &&
+                ImGui::Button("Add LootBinding")) {
+                world_.add_loot_binding(selected_entity_, {});
             }
         }
     } else {
@@ -510,20 +590,72 @@ void EditorApp::build_imgui_ui() {
     ImGui::End();
 
     ImGui::Begin("Zone Tools");
+    int zone_id_input = static_cast<int>(selected_zone_id_);
+    if (ImGui::InputInt("Zone ID", &zone_id_input)) {
+        selected_zone_id_ = static_cast<uint16_t>(zone_id_input < 1 ? 1 : zone_id_input);
+    }
+    if (ImGui::Button("Load Zone")) {
+        reload_zone_state(selected_zone_id_);
+    }
+
     if (has_active_zone_) {
+        ImGui::Separator();
         ImGui::Text("Zone: %s (%u)", active_zone_.name.c_str(), active_zone_.zone_id);
         ImGui::DragFloat3("Bounds Min", &active_zone_.bounds.min.x, 1.0f);
         ImGui::DragFloat3("Bounds Max", &active_zone_.bounds.max.x, 1.0f);
         if (ImGui::Button("Save Zone")) {
             save_active_zone();
         }
+        if (ImGui::Button("Save Zone Scene")) {
+            save_active_zone_scene();
+        }
         if (ImGui::Button("Sync Portals from Zone JSON")) {
             sync_portals_from_zone();
+        }
+
+        ImGui::Separator();
+        ImGui::TextUnformatted("Spawn Tables");
+        for (int i = 0; i < static_cast<int>(active_zone_.spawn_tables.size()); ++i) {
+            const bool selected = selected_spawn_table_index_ == i;
+            if (ImGui::Selectable(active_zone_.spawn_tables[static_cast<size_t>(i)].c_str(),
+                                    selected)) {
+                load_spawn_table_for_editing(i);
+            }
+        }
+        if (ImGui::Button("Add Spawn Table")) {
+            const std::string rel =
+                "data/spawns/zone" + std::to_string(active_zone_.zone_id) + "_mobs.json";
+            link_spawn_table_to_zone(active_zone_, rel);
+            active_spawn_table_rel_ = rel;
+            active_spawn_table_.name =
+                "Zone" + std::to_string(active_zone_.zone_id) + "Mobs";
+            selected_spawn_table_index_ =
+                static_cast<int>(active_zone_.spawn_tables.size()) - 1;
+        }
+        if (selected_spawn_table_index_ >= 0 &&
+            selected_spawn_table_index_ <
+                static_cast<int>(active_zone_.spawn_tables.size())) {
+            char name_buffer[128] = {};
+            std::snprintf(name_buffer, sizeof(name_buffer), "%s",
+                          active_spawn_table_.name.c_str());
+            if (ImGui::InputText("Table Name", name_buffer, sizeof(name_buffer))) {
+                active_spawn_table_.name = name_buffer;
+            }
+            ImGui::Text("Entries: %zu", active_spawn_table_.spawns.size());
+            if (ImGui::Button("Add Spawn Entry")) {
+                active_spawn_table_.spawns.push_back({});
+            }
+            if (ImGui::Button("Save Spawn Table")) {
+                save_active_spawn_table();
+            }
         }
     } else {
         ImGui::TextUnformatted("No active zone definition");
     }
     ImGui::End();
+
+    draw_asset_browser();
+    module_registry_.draw_panels(make_module_context());
 }
 
 void EditorApp::draw_viewport_grid(float origin_x, float origin_y, float width, float height) {
@@ -619,14 +751,18 @@ void EditorApp::create_default_project() {
     active_zone_.bounds.min = {-100.0f, 0.0f, -100.0f};
     active_zone_.bounds.max = {100.0f, 50.0f, 100.0f};
     has_active_zone_ = true;
+    selected_zone_id_ = 1;
 
     std::string zone_error;
-    const std::filesystem::path zone_path =
-        project_.data().root / project_.data().data_root / "zones" / "zone_1.json";
-    ZoneDefinitionIO{}.save(zone_path, active_zone_, zone_error);
+    const bare::editor::SpawnTable default_spawns{"DefaultZoneMobs", {}};
+    (void)persist_zone_with_scene(project_, active_zone_, default_spawns,
+                                  {{"Zone1Marker", {0.0f, 0.0f, 0.0f}}}, zone_error);
 
-    reload_zone_state(1);
+    reload_zone_state(selected_zone_id_);
     project_.save_scene(world_);
+    transform_undo_stack_.clear();
+    refresh_asset_catalog();
+    module_registry_.notify_project_opened(make_module_context());
 }
 
 void EditorApp::open_project() {
@@ -653,7 +789,10 @@ void EditorApp::open_project() {
         project_ = Project{};
         return;
     }
-    reload_zone_state(1);
+    reload_zone_state(selected_zone_id_);
+    transform_undo_stack_.clear();
+    refresh_asset_catalog();
+    module_registry_.notify_project_opened(make_module_context());
 #endif
 }
 
@@ -803,6 +942,10 @@ void EditorApp::draw_translate_gizmo() {
         return;
     }
 
+    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+        begin_transform_edit(selected_entity_);
+    }
+
     if (gizmo_mode_ == GizmoMode::Translate && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
         const ImVec2 delta = ImGui::GetIO().MouseDelta;
         transform->position.x += delta.x * 0.01f;
@@ -815,6 +958,10 @@ void EditorApp::draw_translate_gizmo() {
         transform->scale.x = clamp_min(transform->scale.x + delta);
         transform->scale.y = clamp_min(transform->scale.y + delta);
         transform->scale.z = clamp_min(transform->scale.z + delta);
+    }
+
+    if (ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
+        commit_transform_edit(selected_entity_);
     }
 }
 
@@ -895,8 +1042,52 @@ void EditorApp::sync_portals_from_zone() {
 }
 
 void EditorApp::reload_zone_state(uint16_t zone_id) {
-    load_editor_zone_state(project_, zone_id, active_zone_, has_active_zone_, terrain_,
-                           has_terrain_, world_);
+    selected_zone_id_ = zone_id;
+    has_active_zone_ =
+        load_editor_zone(project_, zone_id, world_, active_zone_, terrain_, has_terrain_);
+    selected_spawn_table_index_ = -1;
+    active_spawn_table_rel_.clear();
+    active_spawn_table_ = {};
+    if (has_active_zone_ && !active_zone_.spawn_tables.empty()) {
+        load_spawn_table_for_editing(0);
+    }
+}
+
+void EditorApp::load_spawn_table_for_editing(int table_index) {
+    if (!has_active_zone_ || table_index < 0 ||
+        table_index >= static_cast<int>(active_zone_.spawn_tables.size())) {
+        return;
+    }
+
+    selected_spawn_table_index_ = table_index;
+    active_spawn_table_rel_ = active_zone_.spawn_tables[static_cast<size_t>(table_index)];
+    std::string error;
+    SpawnTableIO{}.load(spawn_table_path(project_, active_spawn_table_rel_), active_spawn_table_,
+                        error);
+}
+
+void EditorApp::save_active_spawn_table() {
+    if (!project_.is_open() || !has_active_zone_ || active_spawn_table_rel_.empty()) {
+        return;
+    }
+
+    std::string error;
+    if (!persist_spawn_table(project_, active_spawn_table_rel_, active_spawn_table_, error)) {
+        return;
+    }
+
+    save_active_zone();
+}
+
+void EditorApp::save_active_zone_scene() {
+    if (!project_.is_open() || !has_active_zone_) {
+        return;
+    }
+
+    if (!save_zone_scene(project_, active_zone_, world_)) {
+        return;
+    }
+    save_active_zone();
 }
 
 void EditorApp::save_active_zone() {
@@ -909,6 +1100,147 @@ void EditorApp::save_active_zone() {
         project_.data().root / project_.data().data_root / "zones" /
         ("zone_" + std::to_string(active_zone_.zone_id) + ".json");
     ZoneDefinitionIO{}.save(zone_path, active_zone_, error);
+}
+
+EditorModuleContext& EditorApp::make_module_context() {
+    module_context_.project = &project_;
+    module_context_.world = &world_;
+    module_context_.play_mode_host = &play_mode_host_;
+    module_context_.selected_entity = &selected_entity_;
+    return module_context_;
+}
+
+void EditorApp::refresh_asset_catalog() {
+    asset_entries_.clear();
+    selected_asset_index_ = -1;
+    if (project_.is_open()) {
+        (void)enumerate_project_assets(project_, asset_entries_);
+    }
+}
+
+void EditorApp::place_selected_asset() {
+    if (!project_.is_open() || render_device_ == nullptr || selected_asset_index_ < 0 ||
+        selected_asset_index_ >= static_cast<int>(asset_entries_.size())) {
+        return;
+    }
+
+    const AssetEntry& entry = asset_entries_[static_cast<size_t>(selected_asset_index_)];
+    GltfImportResult result{};
+    std::string error;
+    if (!place_asset_in_scene(project_, world_, entry, render_device_.get(), result, error)) {
+        return;
+    }
+
+    if (result.mesh_handle != bare::render::kInvalidMeshHandle) {
+        imported_mesh_handles_[entry.relative_path.generic_string()] = result.mesh_handle;
+    }
+    selected_entity_ = result.entity;
+}
+
+void EditorApp::draw_asset_browser() {
+    ImGui::Begin("Asset Browser");
+    if (!project_.is_open()) {
+        ImGui::TextUnformatted("No project open");
+        ImGui::End();
+        return;
+    }
+
+    if (ImGui::Button("Refresh")) {
+        refresh_asset_catalog();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Place Selected") &&
+        play_mode_host_.mode() == EditorMode::Edit) {
+        place_selected_asset();
+    }
+
+    ImGui::Separator();
+    for (int i = 0; i < static_cast<int>(asset_entries_.size()); ++i) {
+        const AssetEntry& entry = asset_entries_[static_cast<size_t>(i)];
+        const bool selected = selected_asset_index_ == i;
+        const std::string label = entry.relative_path.generic_string();
+        if (ImGui::Selectable(label.c_str(), selected)) {
+            selected_asset_index_ = i;
+        }
+
+        if (play_mode_host_.mode() == EditorMode::Edit && ImGui::BeginDragDropSource()) {
+            ImGui::SetDragDropPayload("ASSET_INDEX", &i, sizeof(i));
+            ImGui::TextUnformatted(label.c_str());
+            ImGui::EndDragDropSource();
+        }
+    }
+
+    if (play_mode_host_.mode() == EditorMode::Edit && ImGui::BeginDragDropTarget()) {
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ASSET_INDEX")) {
+            const int index = *static_cast<const int*>(payload->Data);
+            if (index >= 0 && index < static_cast<int>(asset_entries_.size())) {
+                selected_asset_index_ = index;
+                place_selected_asset();
+            }
+        }
+        ImGui::EndDragDropTarget();
+    }
+
+    if (selected_asset_index_ >= 0 &&
+        selected_asset_index_ < static_cast<int>(asset_entries_.size())) {
+        const AssetEntry& entry = asset_entries_[static_cast<size_t>(selected_asset_index_)];
+        AssetThumbnailInfo thumbnail{};
+        std::string thumb_error;
+        if (query_asset_thumbnail(project_, entry, thumbnail, thumb_error)) {
+            ImGui::Separator();
+            ImGui::Text("Preview: %s", thumbnail.label.c_str());
+            if (thumbnail.supported && thumbnail.vertex_count > 0) {
+                ImGui::Text("Vertices: %u  Indices: %u", thumbnail.vertex_count,
+                            thumbnail.index_count);
+            }
+        }
+    }
+    ImGui::End();
+}
+
+void EditorApp::build_player_package() {
+    if (!project_.is_open()) {
+        return;
+    }
+
+    save_project();
+#ifndef BARE_PLAYER_EXE_PATH
+#define BARE_PLAYER_EXE_PATH ""
+#endif
+    const std::filesystem::path bareplayer_exe = BARE_PLAYER_EXE_PATH;
+    const std::filesystem::path dist_root = project_.data().root / "dist";
+    PlayerDistResult result{};
+    std::string error;
+    (void)build_player_dist(project_, bareplayer_exe, dist_root, result, error);
+}
+
+void EditorApp::begin_transform_edit(bare::ecs::EntityId entity) {
+    if (play_mode_host_.mode() != EditorMode::Edit || !world_.is_alive(entity)) {
+        return;
+    }
+    const bare::ecs::Transform* transform = world_.get_transform(entity);
+    if (transform == nullptr) {
+        return;
+    }
+    transform_edit_active_ = true;
+    transform_edit_entity_ = entity;
+    transform_edit_before_ = *transform;
+}
+
+void EditorApp::commit_transform_edit(bare::ecs::EntityId entity) {
+    if (!transform_edit_active_ || transform_edit_entity_ != entity) {
+        return;
+    }
+
+    transform_edit_active_ = false;
+    const bare::ecs::Transform* transform = world_.get_transform(entity);
+    if (transform == nullptr) {
+        transform_edit_entity_ = bare::ecs::kInvalidEntity;
+        return;
+    }
+
+    transform_undo_stack_.push_edit(entity, transform_edit_before_, *transform);
+    transform_edit_entity_ = bare::ecs::kInvalidEntity;
 }
 
 void EditorApp::draw_zone_boundary_overlay(float origin_x, float origin_y, float width,

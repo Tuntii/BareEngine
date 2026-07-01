@@ -10,6 +10,8 @@
 #include "CoreCLRHost.hpp"
 #include "m1_checks.hpp"
 #include "m2_checks.hpp"
+#include "m3_checks.hpp"
+#include "m4_checks.hpp"
 
 #ifdef _WIN32
 #include <fcntl.h>
@@ -101,6 +103,14 @@ int run_m2_test() {
     return run_m2_integration_checks();
 }
 
+int run_m3_test() {
+    return run_m3_integration_checks();
+}
+
+int run_m4_test() {
+    return run_m4_integration_checks();
+}
+
 int main(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--test-script") == 0) {
@@ -111,6 +121,12 @@ int main(int argc, char** argv) {
         }
         if (std::strcmp(argv[i], "--test-m2") == 0) {
             return run_m2_test();
+        }
+        if (std::strcmp(argv[i], "--test-m3") == 0) {
+            return run_m3_test();
+        }
+        if (std::strcmp(argv[i], "--test-m4") == 0) {
+            return run_m4_test();
         }
     }
 

@@ -22,8 +22,13 @@ bool PlayModeHost::start(bare::ecs::World& world) {
 
     if (!zone_ok) {
         zone_manager_.reset();
+        rpg_manager_.reset();
         snapshot_.restore(world);
         return false;
+    }
+
+    if (project_ != nullptr) {
+        rpg_manager_.start(*project_, world);
     }
 
     if (script_runtime_ != nullptr) {
@@ -38,6 +43,7 @@ void PlayModeHost::stop(bare::ecs::World& world) {
         script_runtime_->on_play_stop();
     }
     zone_manager_.reset();
+    rpg_manager_.reset();
     snapshot_.restore(world);
     mode_ = EditorMode::Edit;
 }
@@ -53,6 +59,14 @@ void PlayModeHost::update(bare::ecs::World& world, float dt) {
 
     if (project_ != nullptr) {
         zone_manager_.update(*project_, world, dt);
+        rpg_manager_.update(*project_, world, dt);
+    }
+}
+
+void PlayModeHost::notify_mob_killed(bare::ecs::World& world, bare::ecs::EntityId mob) {
+    zone_manager_.notify_mob_killed(world, mob);
+    if (project_ != nullptr) {
+        rpg_manager_.handle_mob_killed(*project_, world, mob);
     }
 }
 

@@ -24,6 +24,7 @@ public:
     uint32_t pending_respawn_count() const {
         return static_cast<uint32_t>(pending_respawns_.size());
     }
+    bool zone_scene_loaded() const { return zone_scene_loaded_; }
 
 private:
     struct TrackedMob {
@@ -55,6 +56,7 @@ private:
     std::vector<PendingRespawn> pending_respawns_;
     uint32_t spawned_mob_count_ = 0;
     float portal_cooldown_ = 0.0f;
+    bool zone_scene_loaded_ = false;
 };
 
 } // namespace bare::editor

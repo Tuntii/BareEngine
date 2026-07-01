@@ -18,7 +18,11 @@ bool load_zone_definition(const Project& project, uint16_t zone_id, ZoneDefiniti
                           std::string& out_error);
 bool load_zone_terrain(const Project& project, const ZoneDefinition& def,
                        bare::physics::HeightmapTerrain& terrain);
+bool zone_scene_exists(const Project& project, const ZoneDefinition& def);
 bool load_zone_scene(const Project& project, const ZoneDefinition& def, bare::ecs::World& world);
+bool save_zone_scene(const Project& project, ZoneDefinition& def, const bare::ecs::World& world);
+bool load_zone_scene_if_present(const Project& project, const ZoneDefinition& def,
+                                bare::ecs::World& world);
 
 void sync_zone_portals_to_world(bare::ecs::World& world, const ZoneDefinition& def,
                                 float default_trigger_radius = 2.0f);

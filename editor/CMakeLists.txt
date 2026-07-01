@@ -28,11 +28,25 @@ add_library(BareEditorPlayMode STATIC
     project/ZoneDefinition.cpp
     project/SpawnTable.cpp
     project/ZoneWorldSync.cpp
+    project/ZoneAuthoring.cpp
+    project/ItemDefinition.cpp
+    project/SkillDefinition.cpp
+    project/DialogDefinition.cpp
+    project/QuestDefinition.cpp
+    project/RpgLootTable.cpp
+    project/RpgAuthoring.cpp
+    project/AssetCatalog.cpp
+    project/TransformUndoStack.cpp
+    project/PlayerDistBuild.cpp
+    plugin/EditorModuleLoader.cpp
+    play_mode/RpgPlayManager.cpp
     tests/m1_checks.cpp
     tests/m2_checks.cpp
+    tests/m3_checks.cpp
+    tests/m4_checks.cpp
 )
 
-target_include_directories(BareEditorPlayMode PUBLIC play_mode project tests)
+target_include_directories(BareEditorPlayMode PUBLIC play_mode project plugin tests)
 target_compile_definitions(BareEditorPlayMode PUBLIC
     CMAKE_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
     BARE_SCRIPTING_OUTPUT_DIR="${CMAKE_BINARY_DIR}/scripting"
@@ -47,12 +61,15 @@ if(WIN32)
     target_link_libraries(BareEditorPlayMode PUBLIC d3d12 dxgi d3dcompiler user32 gdi32)
 endif()
 
+add_subdirectory(${CMAKE_SOURCE_DIR}/modules/rpg ${CMAKE_BINARY_DIR}/modules/rpg)
+add_subdirectory(${CMAKE_SOURCE_DIR}/player ${CMAKE_BINARY_DIR}/player)
+
 add_executable(BareEditor
     shell/main.cpp
     shell/EditorApp.cpp
 )
 
-target_include_directories(BareEditor PRIVATE shell play_mode project tests)
+target_include_directories(BareEditor PRIVATE shell play_mode project plugin tests)
 
 target_link_libraries(BareEditor PRIVATE
     BareCore
@@ -62,6 +79,7 @@ target_link_libraries(BareEditor PRIVATE
     BarePhysics
     BareScripting
     BareEditorPlayMode
+    BareEditorRpgModule
     imgui
 )
 
@@ -107,8 +125,37 @@ add_test(NAME EditorProjectTests COMMAND EditorProjectTests)
 add_test(NAME M1IntegrationTests COMMAND M1IntegrationTests)
 add_test(NAME M2IntegrationTests COMMAND M2IntegrationTests)
 
+add_executable(M3IntegrationTests tests/m3_integration_test.cpp)
+target_link_libraries(M3IntegrationTests PRIVATE BareEditorPlayMode)
+target_include_directories(M3IntegrationTests PRIVATE
+    play_mode
+    project
+    ${CMAKE_SOURCE_DIR}/third_party
+)
+add_test(NAME M3IntegrationTests COMMAND M3IntegrationTests)
+
+add_executable(M4IntegrationTests tests/m4_integration_test.cpp)
+target_link_libraries(M4IntegrationTests PRIVATE BareEditorPlayMode BareEditorRpgModule)
+target_include_directories(M4IntegrationTests PRIVATE
+    play_mode
+    project
+    plugin
+    ${CMAKE_SOURCE_DIR}/third_party
+)
+target_compile_definitions(M4IntegrationTests PRIVATE
+    CMAKE_SOURCE_DIR="${CMAKE_SOURCE_DIR}"
+    BARE_PLAYER_EXE_PATH="$<TARGET_FILE:BarePlayer>"
+)
+add_dependencies(M4IntegrationTests BarePlayer)
+add_test(NAME M4IntegrationTests COMMAND M4IntegrationTests)
+
 target_compile_definitions(BareEditor PRIVATE
     BARE_SCRIPTING_OUTPUT_DIR="${CMAKE_BINARY_DIR}/scripting"
+    BARE_PLAYER_EXE_PATH="$<TARGET_FILE:BarePlayer>"
+)
+add_dependencies(BareEditor BarePlayer)
+target_compile_definitions(BareEditorPlayMode PUBLIC
+    BARE_PLAYER_EXE_PATH="$<TARGET_FILE:BarePlayer>"
 )
 
 add_dependencies(BareEditor BareScriptingManaged)

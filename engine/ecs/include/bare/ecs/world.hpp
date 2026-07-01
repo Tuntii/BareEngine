@@ -44,6 +44,14 @@ struct Portal {
     float trigger_radius = 2.0f;
 };
 
+struct DialogBinding {
+    std::string dialog_id;
+};
+
+struct LootBinding {
+    std::string loot_table;
+};
+
 class World {
 public:
     EntityId create_entity(const std::string& name = "Entity");
@@ -82,6 +90,14 @@ public:
     Portal* get_portal(EntityId id);
     const Portal* get_portal(EntityId id) const;
 
+    void add_dialog_binding(EntityId id, const DialogBinding& binding);
+    DialogBinding* get_dialog_binding(EntityId id);
+    const DialogBinding* get_dialog_binding(EntityId id) const;
+
+    void add_loot_binding(EntityId id, const LootBinding& binding);
+    LootBinding* get_loot_binding(EntityId id);
+    const LootBinding* get_loot_binding(EntityId id) const;
+
     EntityId find_entity_by_name(const std::string& name) const;
 
     uint32_t entity_count() const;
@@ -107,6 +123,10 @@ private:
         bool has_spawn = false;
         Portal portal{};
         bool has_portal = false;
+        DialogBinding dialog_binding{};
+        bool has_dialog = false;
+        LootBinding loot_binding{};
+        bool has_loot = false;
     };
 
     void remove_from_parent(EntityId child);
